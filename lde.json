@@ -1,0 +1,10 @@
+{
+	"name": "lush",
+	"description": "Shaders written in Lua: one typed source for WGSL, GLSL and SPIR-V",
+	"authors": ["David Cruz <david@bycruz.dev>"],
+	"version": "0.1.0",
+	"devDependencies": {
+		"lde-test": { "git": "https://github.com/lde-org/lde" },
+		"hood-vk": { "path": "../hood/packages/hood-vk" }
+	}
+}

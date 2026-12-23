@@ -1,0 +1,128 @@
+local test = require("lde-test")
+local S = require("lush")
+local tools = require("tests.fixtures.tools")
+
+package.path = "./?.lua;" .. package.path
+
+---@param shader lush.Shader
+---@param stage lush.Stage
+---@return nil
+local function assertValid(shader, stage)
+	test.equal(tools.validate(shader:emit(stage, "spirv")), nil)
+	test.equal(tools.validate(tools.glslc(shader:emit(stage, "glsl450"), stage)), nil)
+	tools.glslc(shader:emit(stage, "glsl430"), stage, true)
+end
+
+for name, stages in pairs({
+	["examples.pbr"] = { "vertex", "fragment" },
+	["examples.wonderland"] = { "vertex", "fragment" },
+	["tests.fixtures.everything"] = { "compute" },
+}) do
+	for _, stage in ipairs(stages) do
+		---@cast stage lush.Stage
+		test.it("the " .. stage .. " shader of " .. name .. " is valid", function()
+			assertValid(require(name) --[[@as lush.Shader]], stage)
+		end)
+	end
+end
+
+--- The body of a fragment shader with a few things to read, as GLSL.
+---@param fragment fun(io: { uv: lush.vec2, count: integer, tint: lush.vec4, color: lush.vec4, fragCoord: lush.vec4 })
+---@return string
+local function glslOf(fragment)
+	local shader = S.shader({
+		name = "small",
+		bindings = { tint = S.uniform(0, 0, S.vec4) },
+		varyings = { uv = S.vec2, count = S.int },
+		outputs = { color = S.location(0, S.vec4) },
+		fragment = fragment,
+	})
+	assertValid(shader, "fragment")
+	return shader:emit("fragment", "glsl450")
+end
+
+test.it("a value read once stays where it is read", function()
+	local source = glslOf(function(io)
+		local scaled = io.uv * 2
+		io.color = S.vec4(scaled, 0, 1)
+	end)
+	test.includes(source, "color = vec4(uv * 2.0, 0.0, 1.0);")
+end)
+
+test.it("a value read twice keeps the name of its variable", function()
+	local source = glslOf(function(io)
+		local scaled = io.uv * 2
+		io.color = S.vec4(scaled, scaled)
+	end)
+	test.includes(source, "vec2 scaled = uv * 2.0;")
+end)
+
+test.it("reading an output gives what was written before the next write", function()
+	local source = glslOf(function(io)
+		io.color = io.tint
+		local before = io.color
+		io.color = S.vec4(1)
+		io.color.a = before.x
+	end)
+	test.includes(source, "vec4 before = color;")
+end)
+
+test.it("conditions that are known at compile time leave no trace", function()
+	local isDebug = false
+	local source = glslOf(function(io)
+		io.color = io.tint
+		if isDebug then io.color = S.vec4(1, 0, 0, 1) end
+	end)
+	test.falsy(source:find("if (", 1, true))
+end)
+
+test.it("components of a local vector can be written", function()
+	local source = glslOf(function(io)
+		local held = io.tint
+		held.a = 0.5
+		io.color = held
+	end)
+	test.includes(source, "0.5")
+	test.falsy(source:find("tint.w = ", 1, true))
+end)
+
+test.it("names that mean something in GLSL or WGSL are changed", function()
+	local source = glslOf(function(io)
+		local texture = io.uv * 2
+		io.color = S.vec4(texture, texture)
+	end)
+	test.includes(source, "l_texture")
+end)
+
+test.it("works without names and lines, as compiled applications have it", function()
+	local source = [[
+		local S = require("lush")
+		local SCALE = 0.5
+		local function half(value) return value * SCALE end
+		return S.shader({
+			varyings = { uv = S.vec2 },
+			outputs = { color = S.location(0, S.vec4) },
+			fragment = function(io)
+				local sum = 0
+				for index = 1, 3 do if io.uv.x > index then sum = sum + half(io.uv.y) end end
+				io.color = S.vec4(sum)
+			end,
+		})
+	]]
+	local chunk = assert(loadstring(string.dump(assert(loadstring(source)), true)))
+	assertValid(chunk() --[[@as lush.Shader]], "fragment")
+end)
+
+test.it("says which bindings a stage uses", function()
+	local pbr = require("examples.pbr")
+	local listed = {}
+	for index, binding in ipairs(pbr:layout()) do
+		listed[index] = string.format("%d.%d %s %s %s", binding.group, binding.binding, binding.name, binding.type,
+			table.concat(binding.visibility, "+"))
+	end
+	test.deepEqual(listed, {
+		"0.0 cam uniform-buffer VERTEX+FRAGMENT", "1.0 mat uniform-buffer FRAGMENT", "1.1 albedoMap texture FRAGMENT",
+		"1.2 linearSampler sampler FRAGMENT",
+	})
+	test.deepEqual(pbr:samplerPairs(), { albedoMap = "linearSampler" })
+end)

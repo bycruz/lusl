@@ -1,0 +1,4 @@
+{
+	"strict": true,
+	"exclude": [".scratch/**", "tests/fixtures/mistakes.lua"]
+}
