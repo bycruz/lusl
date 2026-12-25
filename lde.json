@@ -1,6 +1,6 @@
 {
 	"name": "lusl",
-	"description": "Shaders written in Lua: one typed source for WGSL, GLSL and SPIR-V",
+	"description": "Write your shaders in pure lua and target spirv, glsl, wgsl.",
 	"authors": ["David Cruz <david@bycruz.dev>"],
 	"version": "0.1.0",
 	"devDependencies": {

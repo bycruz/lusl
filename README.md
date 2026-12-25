@@ -78,36 +78,36 @@ fn main(stage: Input) {
 Use this package with the [lde](https://lde.sh/) package manager.
 
 ```bash
-lde add lusl --git https://github.com/bycruz/lusl
+lde add lusl
 ```
 
 ## Targets
 
-| Target      | For                      |
-| ----------- | ------------------------ |
-| `"spirv"`   | Vulkan                   |
+| Target      | For                                     |
+| ----------- | --------------------------------------- |
+| `"spirv"`   | Vulkan                                  |
 | `"glsl450"` | Vulkan, through a compiler like `glslc` |
-| `"glsl430"` | OpenGL 4.3+              |
-| `"wgsl"`    | WebGPU                   |
+| `"glsl430"` | OpenGL 4.3+                             |
+| `"wgsl"`    | WebGPU                                  |
 
 ## Writing a shader
 
 A shader has a `vertex` and a `fragment` function, or a `compute` function. Everything goes through `io`:
 
-| Declared in  | With                                                 | In `vertex` | In `fragment` | In `compute` |
-| ------------ | ---------------------------------------------------- | ----------- | ------------- | ------------ |
-| `bindings`   | `S.uniform(group, binding, type)` and the ones below | read        | read          | read         |
-| `inputs`     | `S.location(0, S.vec3)`                              | read        |               |              |
-| `varyings`   | `S.vec2`, or `S.flat(S.vec2)` to not interpolate     | write       | read          |              |
-| `outputs`    | `S.location(0, S.vec4)`                              |             | write         |              |
+| Declared in | With                                                 | In `vertex` | In `fragment` | In `compute` |
+| ----------- | ---------------------------------------------------- | ----------- | ------------- | ------------ |
+| `bindings`  | `S.uniform(group, binding, type)` and the ones below | read        | read          | read         |
+| `inputs`    | `S.location(0, S.vec3)`                              | read        |               |              |
+| `varyings`  | `S.vec2`, or `S.flat(S.vec2)` to not interpolate     | write       | read          |              |
+| `outputs`   | `S.location(0, S.vec4)`                              |             | write         |              |
 
 These are always there:
 
-| Stage      | Read                                         | Write       |
-| ---------- | -------------------------------------------- | ----------- |
-| `vertex`   | `vertexIndex`, `instanceIndex`               | `position`  |
-| `fragment` | `fragCoord`, `frontFacing`                   | `fragDepth` |
-| `compute`  | `globalId`, `localId`, `groupId`, `localIndex` |           |
+| Stage      | Read                                           | Write       |
+| ---------- | ---------------------------------------------- | ----------- |
+| `vertex`   | `vertexIndex`, `instanceIndex`                 | `position`  |
+| `fragment` | `fragCoord`, `frontFacing`                     | `fragDepth` |
+| `compute`  | `globalId`, `localId`, `groupId`, `localIndex` |             |
 
 ### Helpers and files
 
