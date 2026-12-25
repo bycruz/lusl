@@ -1,0 +1,10 @@
+{
+	"name": "pbr",
+	"version": "0.1.0",
+	"dependencies": {
+		"common": { "path": "../common" },
+		"hood": { "git": "https://github.com/bycruz/hood", "features": ["vk", "gl"] },
+		"lusl": { "path": "../.." }
+	},
+	"web": { "title": "pbr" }
+}

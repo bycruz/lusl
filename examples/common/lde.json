@@ -1,0 +1,10 @@
+{
+	"name": "common",
+	"description": "A window for the examples, and what hood needs to know about a shader of lusl",
+	"version": "0.1.0",
+	"dependencies": {
+		"hood": { "git": "https://github.com/bycruz/hood", "features": ["vk", "gl"] },
+		"lusl": { "path": "../.." },
+		"winit": { "version": "^0.1.31" }
+	}
+}

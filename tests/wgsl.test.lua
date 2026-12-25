@@ -2,10 +2,9 @@
 --- has it in its node_modules, and LUSL_CHROMIUM to a Chromium with WebGPU.
 
 local test = require("lde-test")
+local examples = require("tests.fixtures.examples") --[[@as tests.Example[] ]]
 local kernels = require("tests.fixtures.kernels")
 local tools = require("tests.fixtures.tools")
-
-package.path = "./?.lua;" .. package.path
 
 ---@param text string
 ---@return string
@@ -36,13 +35,16 @@ end
 ---@return string
 local function job()
 	local render, compute = {}, {}
-	for _, name in ipairs({ "examples.pbr", "examples.wonderland" }) do
-		local shader = require(name) --[[@as lusl.Shader]]
-		local vertex = shader:emit("vertex", "wgsl")
-		render[#render + 1] = string.format('{"name":%s,"vertex":%s,"fragment":%s,"attributes":%s}', quote(name), quote(vertex),
-			quote(shader:emit("fragment", "wgsl")), attributes(vertex))
+	for _, held in ipairs(examples) do
+		local shader = held.shader
+		if held.stages[1] == "compute" then
+			compute[#compute + 1] = string.format('{"name":%s,"code":%s}', quote(held.name), quote(shader:emit("compute", "wgsl")))
+		else
+			local vertex = shader:emit("vertex", "wgsl")
+			render[#render + 1] = string.format('{"name":%s,"vertex":%s,"fragment":%s,"attributes":%s}', quote(held.name),
+				quote(vertex), quote(shader:emit("fragment", "wgsl")), attributes(vertex))
+		end
 	end
-	compute[1] = string.format('{"name":"everything","code":%s}', quote(require("tests.fixtures.everything"):emit("compute", "wgsl")))
 	for _, kernel in ipairs(kernels.list) do
 		compute[#compute + 1] = string.format('{"name":%s,"code":%s,"given":%s,"expected":%s}', quote(kernel.name),
 			quote(kernels.shader(kernel.run):emit("compute", "wgsl")), numbers(kernels.given), numbers(kernels.expected(kernel.run)))
@@ -55,5 +57,5 @@ test.skipIf(os.getenv("LUSL_PLAYWRIGHT") == nil)("a browser takes the WGSL, and 
 	local pipe = assert(io.popen("node tests/fixtures/webgpu.mjs '" .. path .. "' 2>&1"))
 	local output = pipe:read("*a") or ""
 	pipe:close()
-	test.equal(output, string.format("ok: 2 render, %d compute\n", #kernels.list + 1))
+	test.equal(output, string.format("ok: 4 render, %d compute\n", #kernels.list + 2))
 end)

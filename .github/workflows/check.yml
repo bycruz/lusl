@@ -22,7 +22,9 @@ jobs:
 
       # lye reads the types of the dependencies from target/.
       - name: Install dependencies
-        run: lde install
+        run: |
+          lde install
+          for example in examples/*/; do lde -C "$example" install; done
 
       - name: Check types
         run: ldx lye check

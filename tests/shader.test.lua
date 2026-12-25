@@ -1,8 +1,7 @@
 local test = require("lde-test")
 local S = require("lusl")
+local examples = require("tests.fixtures.examples") --[[@as tests.Example[] ]]
 local tools = require("tests.fixtures.tools")
-
-package.path = "./?.lua;" .. package.path
 
 ---@param shader lusl.Shader
 ---@param stage lusl.Stage
@@ -13,16 +12,11 @@ local function assertValid(shader, stage)
 	tools.glslc(shader:emit(stage, "glsl430"), stage, true)
 end
 
-for name, stages in pairs({
-	["examples.pbr"] = { "vertex", "fragment" },
-	["examples.wonderland"] = { "vertex", "fragment" },
-	["tests.fixtures.everything"] = { "compute" },
-}) do
-	for _, stage in ipairs(stages) do
+for _, held in ipairs(examples) do
+	for _, stage in ipairs(held.stages) do
 		---@cast stage lusl.Stage
-		test.it("the " .. stage .. " shader of " .. name .. " is valid", function()
-			assertValid(require(name) --[[@as lusl.Shader]], stage)
-		end)
+		local shader = held.shader
+		test.it(string.format("the %s shader of %s is valid", stage, held.name), function() assertValid(shader, stage) end)
 	end
 end
 
@@ -143,15 +137,14 @@ test.it("works without names and lines, as compiled applications have it", funct
 end)
 
 test.it("says which bindings a stage uses", function()
-	local pbr = require("examples.pbr")
+	local pbr = (examples[2] or error("there is no pbr")).shader
 	local listed = {}
 	for index, binding in ipairs(pbr:layout()) do
 		listed[index] = string.format("%d.%d %s %s %s", binding.group, binding.binding, binding.name, binding.type,
 			table.concat(binding.visibility, "+"))
 	end
 	test.deepEqual(listed, {
-		"0.0 cam uniform-buffer VERTEX+FRAGMENT", "1.0 mat uniform-buffer FRAGMENT", "1.1 albedoMap texture FRAGMENT",
-		"1.2 linearSampler sampler FRAGMENT",
+		"0.0 camera uniform-buffer VERTEX+FRAGMENT", "0.1 albedoMap texture FRAGMENT", "0.2 smooth sampler FRAGMENT",
 	})
-	test.deepEqual(pbr:samplerPairs(), { albedoMap = "linearSampler" })
+	test.deepEqual(pbr:samplerPairs(), { albedoMap = "smooth" })
 end)

@@ -110,6 +110,6 @@ layout = device:createBindGroupLayout(shader:layout())
 - Whole numbers are only divided as such by a constant, and where they may be negative only by a power of two.
 - Helpers return numbers, booleans and vectors, not a table, and take no part of a buffer.
 - A long chain where one side samples or reads a buffer can write a block twice.
-- OpenGL output is only compiled by glslc, never drawn. `instanceIndex` does not count the first instance there.
+- `instanceIndex` does not count the first instance in OpenGL.
 - WGSL and OpenGL have other conventions for clip space than Vulkan. lusl leaves that to hood.
 - The output is not made for reading: names repeat with numbers, and `>` appears as `<` with its sides swapped.

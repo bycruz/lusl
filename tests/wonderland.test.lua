@@ -1,10 +1,9 @@
---- Draws the same scene with wonderland's shader as it is and as `examples/wonderland.lua` has it.
+--- Draws the same scene with wonderland's shader as it is and as `tests/fixtures/wonderland/shader.lua` has it.
 
 local test = require("lde-test")
 local quads = require("tests.fixtures.quads")
 local tools = require("tests.fixtures.tools")
-package.path = "./?.lua;" .. package.path
-local wonderland = require("examples.wonderland")
+local wonderland = require("tests.fixtures.wonderland.shader")
 
 local ORIGINAL = quads.draw(
 	tools.glslc(tools.read("tests/fixtures/wonderland/main.vert.glsl"), "vertex"),

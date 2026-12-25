@@ -25,6 +25,49 @@ local glow = S.shader({
 glow:emit("fragment", "spirv") -- or "wgsl", "glsl450", "glsl430"
 ```
 
+lusl reads the bytecode of the function and writes the shader. What you write, and what it makes of it:
+
+<table>
+<tr><th>Lua</th><th>WGSL</th></tr>
+<tr><td>
+
+```lua
+compute = function(io)
+	local index = io.globalId.x
+	local ball = io.balls[index]
+	ball.speed.y -= 9.8 * io.delta
+	ball.pos += ball.speed * io.delta
+	if ball.pos.y < 0 then
+		ball.pos.y = 0
+		ball.speed *= S.vec3(0.9, -0.6, 0.9)
+	end
+end
+```
+
+</td><td>
+
+```wgsl
+fn main(stage: Input) {
+	input = stage;
+	let index = vec3i(input.globalId).x;
+	var speed: vec3f = balls[index].speed;
+	var pos: vec3f = balls[index].pos;
+	let value = speed;
+	speed = vec3f(value.x, value.y - 9.8 * delta, value.z);
+	pos = pos + speed * delta;
+	if (pos.y < 0.0) {
+		let value_2 = pos;
+		pos = vec3f(value_2.x, 0.0, value_2.z);
+		speed = speed * vec3f(0.9, -0.6, 0.9);
+	}
+	balls[index].speed = speed;
+	balls[index].pos = pos;
+}
+```
+
+</td></tr>
+</table>
+
 - **Real Lua.** `if`, loops, early returns, local variables, helper functions, modules.
 - **Type checked.** [lye](https://github.com/lye-org/lye) finds a wrong field, swizzle or argument in your editor.
 - **As fast as by hand.** Drivers make [the same machine code](docs/design.md#speed) of it as of handwritten GLSL.
@@ -158,9 +201,25 @@ module = { type = "spirv", source = shader:emit("fragment", "spirv") }
 
 ## Examples
 
-- [examples/pbr.lua](examples/pbr.lua): a small lit material.
-- [examples/wonderland.lua](examples/wonderland.lua): the shader of [wonderland](https://github.com/bycruz/wonderland),
-  which draws a whole user interface.
+Each opens a window with [hood](https://github.com/bycruz/hood), which gets the sources, the layouts and the bindings
+from lusl. They run on Vulkan, OpenGL and in a browser.
+
+<p align="center">
+  <a href="examples/triangle"><img src="examples/triangle/prev.png" alt="A triangle" width="32%"></a>
+  <a href="examples/pbr"><img src="examples/pbr/prev.png" alt="Lit spheres" width="32%"></a>
+  <a href="examples/particles"><img src="examples/particles/prev.png" alt="Particles" width="32%"></a>
+</p>
+
+| Example                          | Shows                                                       |
+| -------------------------------- | ----------------------------------------------------------- |
+| [triangle](examples/triangle)    | The least there is: no vertex buffer, one uniform buffer    |
+| [pbr](examples/pbr)              | Lights, a texture, depth, and a shader in two files         |
+| [particles](examples/particles)  | A compute shader and a drawing shader which share a buffer  |
+
+```bash
+lde run -C examples/particles                 # BACKEND=opengl picks a backend
+lde run -C examples/particles --target web
+```
 
 [docs/design.md](docs/design.md) explains how it works and what is missing, like atomics, cube maps and shadow samplers.
 

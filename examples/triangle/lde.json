@@ -1,0 +1,9 @@
+{
+	"name": "triangle",
+	"version": "0.1.0",
+	"dependencies": {
+		"common": { "path": "../common" },
+		"lusl": { "path": "../.." }
+	},
+	"web": { "title": "triangle" }
+}
