@@ -1,16 +1,16 @@
 --- `a.b`, `a[b]` and `#a`, read and written, on everything a register can hold.
 
-local constant = require("lush.constant")
-local fault = require("lush.fault")
-local ir = require("lush.ir")
-local ops = require("lush.ops")
-local types = require("lush.types")
-local values = require("lush.values")
+local constant = require("lusl.constant")
+local fault = require("lusl.fault")
+local ir = require("lusl.ir")
+local ops = require("lusl.ops")
+local types = require("lusl.types")
+local values = require("lusl.values")
 
 local member = {}
 
----@param io lush.Io
----@param block lush.ir.Block
+---@param io lusl.Io
+---@param block lusl.ir.Block
 ---@param key unknown
 ---@return unknown
 local function getInput(io, block, key)
@@ -28,12 +28,12 @@ local function getInput(io, block, key)
 end
 
 --- An element of a table of constants, or of values, by a value. Lua's lists start at 1.
----@param frame lush.Frame
----@param block lush.ir.Block
----@param base table<unknown, unknown>|lush.Record
----@param key lush.ir.Node
+---@param frame lusl.Frame
+---@param block lusl.ir.Block
+---@param base table<unknown, unknown>|lusl.Record
+---@param key lusl.ir.Node
 ---@param name string?
----@return lush.ir.Node|lush.Reference
+---@return lusl.ir.Node|lusl.Reference
 local function getElement(frame, block, base, key, name)
 	local root
 	if values.isRecord(base) then
@@ -55,8 +55,8 @@ local function getElement(frame, block, base, key, name)
 	return values.fetch(block, values.into(block, ir.place(root), index))
 end
 
----@param frame lush.Frame
----@param block lush.ir.Block
+---@param frame lusl.Frame
+---@param block lusl.ir.Block
 ---@param base unknown
 ---@param key unknown
 ---@param name string? the variable the base is in
@@ -87,14 +87,14 @@ end
 
 --- Writes a field. Returns the new value of the register when that is what changed: vectors are
 --- values, so a component of a local vector makes a new vector.
----@param frame lush.Frame
----@param block lush.ir.Block
----@param state lush.State
+---@param frame lusl.Frame
+---@param block lusl.ir.Block
+---@param state lusl.State
 ---@param base unknown
 ---@param key unknown
 ---@param held unknown
 ---@param isLive boolean whether anything reads the register after this
----@return lush.ir.Node?
+---@return lusl.ir.Node?
 function member.set(frame, block, state, base, key, held, isLive)
 	if values.isUnknown(held) then fault.raise("%s", held.reason) end
 	if values.isIo(base) then
@@ -147,9 +147,9 @@ function member.length(base)
 	return #base
 end
 
----@param block lush.ir.Block
----@param held lush.Operand
----@return lush.Operand
+---@param block lusl.ir.Block
+---@param held lusl.Operand
+---@return lusl.Operand
 function member.minus(block, held)
 	if type(held) == "number" then return -held end
 	local node = ops.lift(held)

@@ -2,10 +2,10 @@
 --- which conditions are one `and`/`or` chain. LuaJIT only jumps backwards to repeat a loop, so the
 --- order of the blocks is an order they can run in.
 
-local bytecode = require("lush.bytecode")
-local operands = require("lush.operands")
+local bytecode = require("lusl.bytecode")
+local operands = require("lusl.operands")
 
----@class lush.Block
+---@class lusl.Block
 ---@field first integer
 ---@field last integer
 ---@field kind "next"|"goto"|"branch"|"for"|"repeat"|"return"
@@ -14,30 +14,30 @@ local operands = require("lush.operands")
 ---@field live table<integer, boolean> registers read before they are written, from here on
 ---@field sources integer[] the blocks which lead here
 
----@class lush.Loop
+---@class lusl.Loop
 ---@field header integer the first block of the body
 ---@field latch integer the block a `continue` goes to
 ---@field exit integer
 ---@field isCounted boolean
 ---@field written table<integer, boolean>
 
----@class lush.Chain
+---@class lusl.Chain
 ---@field op "and"|"or" how the two sides combine
 ---@field block integer the first block
----@field left lush.Chain? nil for a single test
----@field right lush.Chain?
+---@field left lusl.Chain? nil for a single test
+---@field right lusl.Chain?
 ---@field isNegated boolean whether the right side is only tested when the left one is the opposite
 ---@field yes integer
 ---@field no integer
 ---@field blocks table<integer, boolean>
 
----@class lush.Flow
----@field prototype lush.Prototype
----@field blocks table<integer, lush.Block>
+---@class lusl.Flow
+---@field prototype lusl.Prototype
+---@field blocks table<integer, lusl.Block>
 ---@field order integer[]
----@field loops table<integer, lush.Loop> `while` and `repeat` loops, by header
----@field counted table<integer, lush.Loop> `for` loops, by the block after them
----@field inner table<integer, lush.Loop> the innermost loop of a block
+---@field loops table<integer, lusl.Loop> `while` and `repeat` loops, by header
+---@field counted table<integer, lusl.Loop> `for` loops, by the block after them
+---@field inner table<integer, lusl.Loop> the innermost loop of a block
 local Flow = {}
 Flow.__index = Flow
 
@@ -48,13 +48,13 @@ local COMPARES = {
 local RETURNS = { RET = true, RET0 = true, RET1 = true, RETM = true, CALLT = true, CALLMT = true }
 
 ---@param at integer
----@param instruction lush.Instruction
+---@param instruction lusl.Instruction
 ---@return integer
 local function target(at, instruction)
 	return at + 1 + instruction.d - 0x8000
 end
 
----@param prototype lush.Prototype
+---@param prototype lusl.Prototype
 ---@return table<integer, boolean>
 local function leaders(prototype)
 	---@type table<integer, boolean>
@@ -81,7 +81,7 @@ function Flow:findBlocks()
 	for at = 1, #code do
 		if starts[at + 1] or at == #code then
 			local op = code[at].op
-			---@type lush.Block
+			---@type lusl.Block
 			local block = {
 				first = first, last = at, kind = "next", fall = at + 1, jump = 0, live = {}, sources = {},
 			}
@@ -110,9 +110,9 @@ function Flow:findBlocks()
 end
 
 ---@param start integer
----@return lush.Block
+---@return lusl.Block
 function Flow:block(start)
-	return self.blocks[start] or error("lush: there is no block at " .. start)
+	return self.blocks[start] or error("lusl: there is no block at " .. start)
 end
 
 ---@param start integer
@@ -131,7 +131,7 @@ function Flow:findLoops()
 		local block = self:block(start)
 		if block.jump > 0 and block.jump <= start then
 			local exit = block.last + 1
-			---@type lush.Loop
+			---@type lusl.Loop
 			local loop = { header = block.jump, latch = block.jump, exit = exit, isCounted = false, written = {} }
 			if block.kind == "repeat" then
 				loop.latch, loop.isCounted = start, true
@@ -146,7 +146,7 @@ function Flow:findLoops()
 	for _, loop in pairs(self.counted) do self:fillLoop(loop) end
 end
 
----@param loop lush.Loop
+---@param loop lusl.Loop
 ---@return nil
 function Flow:fillLoop(loop)
 	for at = loop.header, loop.exit - 1 do
@@ -250,10 +250,10 @@ end
 
 --- The largest `and`/`or` chain which starts at a branch.
 ---@param start integer
----@return lush.Chain
+---@return lusl.Chain
 function Flow:chain(start)
 	local block = self:block(start)
-	---@type lush.Chain
+	---@type lusl.Chain
 	local chain = {
 		op = "and", block = start, isNegated = false, yes = block.jump, no = block.fall, blocks = { [start] = true },
 	}
@@ -281,9 +281,9 @@ function Flow:writesTo(blocks, registers)
 	return isWritten
 end
 
----@param left lush.Chain
+---@param left lusl.Chain
 ---@param isYes boolean whether to look at the side the chain goes to when it holds
----@return lush.Chain?
+---@return lusl.Chain?
 function Flow:extend(left, isYes)
 	local start, other = isYes and left.yes or left.no, isYes and left.no or left.yes
 	if not self:isTest(start) or self.inner[start] ~= self.inner[left.block] then return nil end
@@ -316,7 +316,7 @@ end
 
 --- Everything two paths can reach without repeating the loop they are in or leaving it.
 ---@param start integer
----@param loop lush.Loop?
+---@param loop lusl.Loop?
 ---@param without integer? a block to stop at
 ---@param reached table<integer, boolean>
 ---@return nil
@@ -332,7 +332,7 @@ end
 --- Where two paths meet again: the first block of both which neither can jump over.
 ---@param left integer
 ---@param right integer
----@param loop lush.Loop?
+---@param loop lusl.Loop?
 ---@return integer?
 function Flow:merge(left, right, loop)
 	---@type table<integer, boolean>, table<integer, boolean>
@@ -380,8 +380,8 @@ function Flow:liveIn(starts)
 end
 
 --- The registers a loop changes which its next round or the code after it reads.
----@param loop lush.Loop
----@param counter lush.Block?
+---@param loop lusl.Loop
+---@param counter lusl.Block?
 ---@return integer[]
 function Flow:changedBy(loop, counter)
 	local live = self:liveIn(self.blocks[loop.exit] and { loop.header, loop.exit } or { loop.header })
@@ -399,11 +399,11 @@ end
 
 local flow = {}
 
----@type table<lush.Prototype, lush.Flow>
+---@type table<lusl.Prototype, lusl.Flow>
 local cache = setmetatable({}, { __mode = "k" })
 
----@param prototype lush.Prototype
----@return lush.Flow
+---@param prototype lusl.Prototype
+---@return lusl.Flow
 function flow.of(prototype)
 	local held = cache[prototype]
 	if held then return held end

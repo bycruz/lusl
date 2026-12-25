@@ -1,11 +1,11 @@
 local test = require("lde-test")
-local S = require("lush")
+local S = require("lusl")
 local tools = require("tests.fixtures.tools")
 
 package.path = "./?.lua;" .. package.path
 
----@param shader lush.Shader
----@param stage lush.Stage
+---@param shader lusl.Shader
+---@param stage lusl.Stage
 ---@return nil
 local function assertValid(shader, stage)
 	test.equal(tools.validate(shader:emit(stage, "spirv")), nil)
@@ -19,15 +19,15 @@ for name, stages in pairs({
 	["tests.fixtures.everything"] = { "compute" },
 }) do
 	for _, stage in ipairs(stages) do
-		---@cast stage lush.Stage
+		---@cast stage lusl.Stage
 		test.it("the " .. stage .. " shader of " .. name .. " is valid", function()
-			assertValid(require(name) --[[@as lush.Shader]], stage)
+			assertValid(require(name) --[[@as lusl.Shader]], stage)
 		end)
 	end
 end
 
 --- The body of a fragment shader with a few things to read, as GLSL.
----@param fragment fun(io: { uv: lush.vec2, count: integer, tint: lush.vec4, color: lush.vec4, fragCoord: lush.vec4 })
+---@param fragment fun(io: { uv: lusl.vec2, count: integer, tint: lusl.vec4, color: lusl.vec4, fragCoord: lusl.vec4 })
 ---@return string
 local function glslOf(fragment)
 	local shader = S.shader({
@@ -96,7 +96,7 @@ end)
 
 test.it("works without names and lines, as compiled applications have it", function()
 	local source = [[
-		local S = require("lush")
+		local S = require("lusl")
 		local SCALE = 0.5
 		local function half(value) return value * SCALE end
 		return S.shader({
@@ -110,7 +110,7 @@ test.it("works without names and lines, as compiled applications have it", funct
 		})
 	]]
 	local chunk = assert(loadstring(string.dump(assert(loadstring(source)), true)))
-	assertValid(chunk() --[[@as lush.Shader]], "fragment")
+	assertValid(chunk() --[[@as lusl.Shader]], "fragment")
 end)
 
 test.it("says which bindings a stage uses", function()

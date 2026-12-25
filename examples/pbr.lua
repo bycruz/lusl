@@ -1,4 +1,4 @@
-local S = require("lush")
+local S = require("lusl")
 
 local Camera = S.struct("Camera", {
 	viewProj = S.mat4,

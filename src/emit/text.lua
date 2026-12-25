@@ -1,41 +1,41 @@
 --- What GLSL and WGSL have in common: statements, expressions, and which values get a name. A value
 --- that is read once is written where it is read; the others become a `let`.
 
-local builtins = require("lush.builtins")
-local ir = require("lush.ir")
-local names = require("lush.emit.names")
-local ops = require("lush.ops")
+local builtins = require("lusl.builtins")
+local ir = require("lusl.ir")
+local names = require("lusl.emit.names")
+local ops = require("lusl.ops")
 
 --- What the two languages write differently.
----@class lush.Dialect
----@field typeName fun(self: lush.Dialect, held: lush.ir.Type): string
----@field constant fun(self: lush.Dialect, held: lush.ir.Type, value: number|boolean): string
----@field root fun(self: lush.Dialect, writer: lush.Writer, root: lush.ir.Root): string
----@field element fun(self: lush.Dialect, place: lush.ir.Place, depth: integer): string what follows an index
----@field variable fun(self: lush.Dialect, name: string, held: lush.ir.Type, value: string?): string
----@field let fun(self: lush.Dialect, name: string, held: lush.ir.Type, value: string): string
----@field select fun(self: lush.Dialect, condition: string, yes: string, no: string): string
----@field modulo fun(self: lush.Dialect, left: string, right: string): string
----@field length fun(self: lush.Dialect, place: string): string
----@field texture fun(self: lush.Dialect, writer: lush.Writer, node: lush.ir.Node, args: string[]): string
----@field write fun(self: lush.Dialect, writer: lush.Writer, texture: lush.Binding, at: string, value: string): string
----@field signature fun(self: lush.Dialect, name: string, parameters: string[], result: lush.ir.Type?): string
----@field parameter fun(self: lush.Dialect, name: string, held: lush.ir.Type): string
+---@class lusl.Dialect
+---@field typeName fun(self: lusl.Dialect, held: lusl.ir.Type): string
+---@field constant fun(self: lusl.Dialect, held: lusl.ir.Type, value: number|boolean): string
+---@field root fun(self: lusl.Dialect, writer: lusl.Writer, root: lusl.ir.Root): string
+---@field element fun(self: lusl.Dialect, place: lusl.ir.Place, depth: integer): string what follows an index
+---@field variable fun(self: lusl.Dialect, name: string, held: lusl.ir.Type, value: string?): string
+---@field let fun(self: lusl.Dialect, name: string, held: lusl.ir.Type, value: string): string
+---@field select fun(self: lusl.Dialect, condition: string, yes: string, no: string): string
+---@field modulo fun(self: lusl.Dialect, left: string, right: string): string
+---@field length fun(self: lusl.Dialect, place: string): string
+---@field texture fun(self: lusl.Dialect, writer: lusl.Writer, node: lusl.ir.Node, args: string[]): string
+---@field write fun(self: lusl.Dialect, writer: lusl.Writer, texture: lusl.Binding, at: string, value: string): string
+---@field signature fun(self: lusl.Dialect, name: string, parameters: string[], result: lusl.ir.Type?): string
+---@field parameter fun(self: lusl.Dialect, name: string, held: lusl.ir.Type): string
 ---@field builtin "glsl"|"wgsl"
 ---@field loop string
 ---@field finish string how `main` returns
 
----@class lush.Writer
----@field dialect lush.Dialect
----@field module lush.ir.Module
----@field names lush.Names
+---@class lusl.Writer
+---@field dialect lusl.Dialect
+---@field module lusl.ir.Module
+---@field names lusl.Names
 ---@field lines string[]
 ---@field indent integer
----@field named table<lush.ir.Node, string>
----@field rootNames table<lush.ir.Root|lush.Binding|lush.ir.Function, string>
----@field pending lush.ir.Node[] reads of variables which are not written yet
----@field isWaiting table<lush.ir.Node, boolean>
----@field func lush.ir.Function
+---@field named table<lusl.ir.Node, string>
+---@field rootNames table<lusl.ir.Root|lusl.Binding|lusl.ir.Function, string>
+---@field pending lusl.ir.Node[] reads of variables which are not written yet
+---@field isWaiting table<lusl.ir.Node, boolean>
+---@field func lusl.ir.Function
 local Writer = {}
 Writer.__index = Writer
 
@@ -53,7 +53,7 @@ function Writer:line(text)
 	self.lines[#self.lines + 1] = text == "" and "" or ("\t"):rep(self.indent) .. text
 end
 
----@param held lush.ir.Root|lush.Binding|lush.ir.Function
+---@param held lusl.ir.Root|lusl.Binding|lusl.ir.Function
 ---@return string
 function Writer:nameOf(held)
 	local name = self.rootNames[held]
@@ -64,7 +64,7 @@ function Writer:nameOf(held)
 	return name
 end
 
----@param place lush.ir.Place
+---@param place lusl.ir.Place
 ---@return string
 function Writer:place(place)
 	local text = self.dialect:root(self, place.root)
@@ -80,7 +80,7 @@ end
 
 --- An operand of an operator. Shader languages want more parentheses than precedence asks for: WGSL
 --- refuses `a && b || c` and `a << b + c`.
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@param outer integer
 ---@param isRight boolean
 ---@return string
@@ -90,7 +90,7 @@ function Writer:operand(node, outer, isRight)
 	return level ~= ATOM and isLoose and "(" .. text .. ")" or text
 end
 
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@return string text
 ---@return integer level how tightly it binds
 function Writer:binary(node)
@@ -103,7 +103,7 @@ function Writer:binary(node)
 		if node.type.scalar == "int" then return string.format("((%s %% %s) + %s) %% %s", first, second, second, second), TERM end
 		return self.dialect:modulo(first, second), ATOM
 	end
-	local operator = OPERATORS[node.name] or error("lush: there is no operator " .. node.name)
+	local operator = OPERATORS[node.name] or error("lusl: there is no operator " .. node.name)
 	local symbol, level = operator.symbol, operator.level
 	if (node.name == "shl" or node.name == "shr") and self.dialect.builtin == "wgsl" then
 		return self:operand(left, level, false) .. " " .. symbol .. " u32(" .. self:expression(right, BITS) .. ")", level
@@ -114,7 +114,7 @@ function Writer:binary(node)
 	return self:operand(left, level, false) .. " " .. symbol .. " " .. self:operand(right, level, true), level
 end
 
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@return string
 ---@return integer
 function Writer:term(node)
@@ -163,7 +163,7 @@ function Writer:term(node)
 	return name .. "(" .. table.concat(args, ", ") .. ")", ATOM
 end
 
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@param outer integer
 ---@return string
 function Writer:expression(node, outer)
@@ -172,14 +172,14 @@ function Writer:expression(node, outer)
 end
 
 --- A value under a name, for text that repeats it.
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@return string
 function Writer:atom(node)
 	if not self:isTrivial(node) then self:let(node) end
 	return self:expression(node, UNARY)
 end
 
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@return nil
 function Writer:let(node)
 	local text = self:term(node)
@@ -198,7 +198,7 @@ function Writer:flush()
 	end
 end
 
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@return boolean
 local function isChanging(node)
 	local place = node.place
@@ -206,7 +206,7 @@ local function isChanging(node)
 end
 
 --- Whether writing it twice is as good as giving it a name.
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@return boolean
 function Writer:isTrivial(node)
 	if self.named[node] or node.op == "name" or ops.isConstant(node) then return true end
@@ -215,7 +215,7 @@ function Writer:isTrivial(node)
 	return place and not isChanging(node) and ir.isFixed(place) or false
 end
 
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@return nil
 function Writer:value(node)
 	if node.op == "invoke" and node.callee then
@@ -240,13 +240,13 @@ function Writer:value(node)
 end
 
 --- Whether a call has a result which the language does not let one ignore.
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@return boolean
 function Writer:discarded(node)
 	return self.dialect.builtin == "wgsl" and node.callee ~= nil and node.callee.returnType ~= nil
 end
 
----@param block lush.ir.Block
+---@param block lusl.ir.Block
 ---@return nil
 function Writer:block(block)
 	self.indent = self.indent + 1
@@ -261,7 +261,7 @@ function Writer:block(block)
 	self.indent = self.indent - 1
 end
 
----@param item lush.ir.Statement
+---@param item lusl.ir.Statement
 ---@return nil
 function Writer:statement(item)
 	local dialect, op = self.dialect, item.statement
@@ -316,7 +316,7 @@ function Writer:statement(item)
 	end
 end
 
----@param value lush.ir.Node?
+---@param value lusl.ir.Node?
 ---@return nil
 function Writer:finish(value)
 	if value then
@@ -326,7 +326,7 @@ function Writer:finish(value)
 	end
 end
 
----@param func lush.ir.Function
+---@param func lusl.ir.Function
 ---@return nil
 function Writer:helper(func)
 	---@type string[]
@@ -345,11 +345,11 @@ end
 
 local text = {}
 
----@param dialect lush.Dialect
----@param module lush.ir.Module
----@return lush.Writer
+---@param dialect lusl.Dialect
+---@param module lusl.ir.Module
+---@return lusl.Writer
 function text.new(dialect, module)
-	---@type lush.Writer
+	---@type lusl.Writer
 	local writer = {
 		dialect = dialect, module = module, names = names.new(), lines = {}, indent = 0, named = {}, rootNames = {},
 		pending = {}, isWaiting = {}, func = module.main,
@@ -362,7 +362,7 @@ end
 ---@return string
 function text.float(value)
 	if value ~= value or value == math.huge or value == -math.huge then
-		error("lush: a shader cannot have the constant " .. tostring(value), 0)
+		error("lusl: a shader cannot have the constant " .. tostring(value), 0)
 	end
 	local short = string.format("%.9g", value)
 	for digits = 6, 8 do
@@ -376,15 +376,15 @@ function text.float(value)
 end
 
 --- The structs of the module's buffers, every one after the ones it contains.
----@param module lush.ir.Module
----@return { type: lush.ir.Type, rule: lush.LayoutRule }[]
+---@param module lusl.ir.Module
+---@return { type: lusl.ir.Type, rule: lusl.LayoutRule }[]
 function text.structs(module)
-	---@type { type: lush.ir.Type, rule: lush.LayoutRule }[]
+	---@type { type: lusl.ir.Type, rule: lusl.LayoutRule }[]
 	local list = {}
-	---@type table<lush.ir.Type, boolean>, table<lush.ir.Type, boolean>
+	---@type table<lusl.ir.Type, boolean>, table<lusl.ir.Type, boolean>
 	local uniform, storage = {}, {}
-	---@param held lush.ir.Type
-	---@param rule lush.LayoutRule
+	---@param held lusl.ir.Type
+	---@param rule lusl.LayoutRule
 	---@return nil
 	local function visit(held, rule)
 		if held.element and held.kind == "array" then return visit(held.element, rule) end

@@ -1,50 +1,50 @@
 --- A shader: its interface, and its stages compiled when somebody asks for them.
 
-local glsl = require("lush.emit.glsl")
-local ir = require("lush.ir")
-local module = require("lush.module")
-local spirv = require("lush.emit.spirv")
-local types = require("lush.types")
-local values = require("lush.values")
-local wgsl = require("lush.emit.wgsl")
+local glsl = require("lusl.emit.glsl")
+local ir = require("lusl.ir")
+local module = require("lusl.module")
+local spirv = require("lusl.emit.spirv")
+local types = require("lusl.types")
+local values = require("lusl.values")
+local wgsl = require("lusl.emit.wgsl")
 
----@alias lush.Target "wgsl"|"glsl450"|"glsl430"|"spirv"
+---@alias lusl.Target "wgsl"|"glsl450"|"glsl430"|"spirv"
 
 --- A type at a location, or a varying with its interpolation.
----@class lush.Slot
----@field type lush.ir.Type
+---@class lusl.Slot
+---@field type lusl.ir.Type
 ---@field location integer?
 ---@field isFlat boolean
 
 --- What a stage gets and gives, before it is checked.
----@class lush.ShaderSpec
+---@class lusl.ShaderSpec
 ---@field name string?
----@field bindings table<string, lush.Binding>?
----@field inputs table<string, lush.Slot|lush.ir.Type>?
----@field varyings table<string, lush.Slot|lush.ir.Type>?
----@field outputs table<string, lush.Slot|lush.ir.Type>?
+---@field bindings table<string, lusl.Binding>?
+---@field inputs table<string, lusl.Slot|lusl.ir.Type>?
+---@field varyings table<string, lusl.Slot|lusl.ir.Type>?
+---@field outputs table<string, lusl.Slot|lusl.ir.Type>?
 ---@field vertex function?
 ---@field fragment function?
 ---@field compute function?
 ---@field workgroupSize integer[]?
 
 --- One binding as hood's `createBindGroupLayout` takes it.
----@class lush.BindingLayout
+---@class lusl.BindingLayout
 ---@field name string
 ---@field group integer
 ---@field binding integer
 ---@field type "uniform-buffer"|"storage-buffer"|"texture"|"sampler"|"storageTexture"
 ---@field visibility ("VERTEX"|"FRAGMENT"|"COMPUTE")[]
 
----@class lush.Shader
+---@class lusl.Shader
 ---@field name string
----@field spec lush.ShaderSpec
----@field bindings lush.Binding[]
----@field modules table<lush.Stage, lush.ir.Module>
+---@field spec lusl.ShaderSpec
+---@field bindings lusl.Binding[]
+---@field modules table<lusl.Stage, lusl.ir.Module>
 local Shader = {}
 Shader.__index = Shader
 
----@type table<lush.Stage, { inputs: table<string, lush.ir.Type>, outputs: table<string, lush.ir.Type> }>
+---@type table<lusl.Stage, { inputs: table<string, lusl.ir.Type>, outputs: table<string, lusl.ir.Type> }>
 local BUILTINS = {
 	vertex = { inputs = { vertexIndex = types.int, instanceIndex = types.int }, outputs = { position = types.vec4 } },
 	fragment = { inputs = { fragCoord = types.vec4, frontFacing = types.bool }, outputs = { fragDepth = types.float } },
@@ -53,12 +53,12 @@ local BUILTINS = {
 		outputs = {},
 	},
 }
----@type table<lush.BindingKind, "uniform-buffer"|"storage-buffer"|"texture"|"sampler"|"storageTexture">
+---@type table<lusl.BindingKind, "uniform-buffer"|"storage-buffer"|"texture"|"sampler"|"storageTexture">
 local LAYOUT_TYPES = {
 	uniform = "uniform-buffer", storage = "storage-buffer", texture = "texture", sampler = "sampler",
 	storageTexture = "storageTexture",
 }
----@type lush.Stage[]
+---@type lusl.Stage[]
 local STAGES = { "vertex", "fragment", "compute" }
 
 ---@generic T
@@ -73,12 +73,12 @@ local function sortedNames(map)
 end
 
 ---@param shader string
----@param slots table<string, lush.Slot|lush.ir.Type>?
+---@param slots table<string, lusl.Slot|lusl.ir.Type>?
 ---@param kind "input"|"output"
 ---@param isVarying boolean
----@return lush.ir.Root[]
+---@return lusl.ir.Root[]
 local function roots(shader, slots, kind, isVarying)
-	---@type lush.ir.Root[]
+	---@type lusl.ir.Root[]
 	local list = {}
 	---@type table<integer, string>
 	local taken = {}
@@ -88,21 +88,21 @@ local function roots(shader, slots, kind, isVarying)
 		if types.isType(slot) then
 			held, isFlat = slot, false
 		else
-			---@cast slot lush.Slot
+			---@cast slot lusl.Slot
 			held, location, isFlat = slot.type, slot.location, slot.isFlat
 		end
 		if isVarying then
-			-- lush writes both sides of a varying, so it can number them itself.
+			-- lusl writes both sides of a varying, so it can number them itself.
 			location, isFlat = index - 1, isFlat or held.scalar ~= "float"
 		end
 		if not location then
-			error(string.format("lush: `%s` of `%s` needs a location: S.location(0, S.%s)", name, shader, held.name), 0)
+			error(string.format("lusl: `%s` of `%s` needs a location: S.location(0, S.%s)", name, shader, held.name), 0)
 		end
 		if held.kind ~= "scalar" and held.kind ~= "vector" or held.scalar == "bool" then
-			error(string.format("lush: `%s` of `%s` cannot be %s", name, shader, held.name), 0)
+			error(string.format("lusl: `%s` of `%s` cannot be %s", name, shader, held.name), 0)
 		end
 		if taken[location] then
-			error(string.format("lush: `%s` and `%s` of `%s` have the same location", taken[location], name, shader), 0)
+			error(string.format("lusl: `%s` and `%s` of `%s` have the same location", taken[location], name, shader), 0)
 		end
 		taken[location] = name
 		list[index] = { kind = kind, name = name, type = held, isWritable = kind == "output", location = location, isFlat = isFlat }
@@ -110,12 +110,12 @@ local function roots(shader, slots, kind, isVarying)
 	return list
 end
 
----@param stage lush.Stage
+---@param stage lusl.Stage
 ---@param kind "input"|"output"
----@return lush.ir.Root[]
+---@return lusl.ir.Root[]
 local function builtinRoots(stage, kind)
 	local held = kind == "input" and BUILTINS[stage].inputs or BUILTINS[stage].outputs
-	---@type lush.ir.Root[]
+	---@type lusl.ir.Root[]
 	local list = {}
 	for index, name in ipairs(sortedNames(held)) do
 		list[index] = { kind = kind, name = name, type = held[name], isWritable = kind == "output", builtin = name }
@@ -123,9 +123,9 @@ local function builtinRoots(stage, kind)
 	return list
 end
 
----@param stage lush.Stage
----@return lush.ir.Root[] inputs
----@return lush.ir.Root[] outputs
+---@param stage lusl.Stage
+---@return lusl.ir.Root[] inputs
+---@return lusl.ir.Root[] outputs
 function Shader:interface(stage)
 	local spec = self.spec
 	if stage == "vertex" then
@@ -136,24 +136,24 @@ function Shader:interface(stage)
 	return {}, {}
 end
 
----@param stage lush.Stage
----@return lush.ir.Module
+---@param stage lusl.Stage
+---@return lusl.ir.Module
 function Shader:compile(stage)
 	local held = self.modules[stage]
 	if held then return held end
-	local main = self.spec[stage] or error(string.format("lush: `%s` has no %s shader", self.name, stage), 0)
+	local main = self.spec[stage] or error(string.format("lusl: `%s` has no %s shader", self.name, stage), 0)
 
 	local inputs, outputs = self:interface(stage)
 	local required = #outputs
 	for _, root in ipairs(builtinRoots(stage, "input")) do inputs[#inputs + 1] = root end
 	for _, root in ipairs(builtinRoots(stage, "output")) do outputs[#outputs + 1] = root end
 
-	---@type table<string, lush.ir.Root|lush.Binding>
+	---@type table<string, lusl.ir.Root|lusl.Binding>
 	local members = {}
 	for _, list in ipairs({ inputs, outputs, self.bindings }) do
 		for _, member in ipairs(list) do
 			if members[member.name] then
-				error(string.format("lush: `%s` has two things called `%s`", self.name, member.name), 0)
+				error(string.format("lusl: `%s` has two things called `%s`", self.name, member.name), 0)
 			end
 			members[member.name] = member
 		end
@@ -163,7 +163,7 @@ function Shader:compile(stage)
 
 	for index, root in ipairs(outputs) do
 		if not io.used[root] and (index <= required or root.name == "position") then
-			error(string.format("lush: %s shader of `%s`: `%s` is never written", stage, self.name, root.name), 0)
+			error(string.format("lusl: %s shader of `%s`: `%s` is never written", stage, self.name, root.name), 0)
 		end
 	end
 	---@generic T
@@ -204,8 +204,8 @@ function Shader:groupShifts()
 end
 
 --- The source of a stage for a backend. SPIR-V is a string of bytes.
----@param stage lush.Stage
----@param target lush.Target
+---@param stage lusl.Stage
+---@param target lusl.Target
 ---@return string
 function Shader:emit(stage, target)
 	local compiled = self:compile(stage)
@@ -219,9 +219,9 @@ function Shader:emit(stage, target)
 end
 
 --- Every binding the stages use, and by which.
----@return lush.BindingLayout[]
+---@return lusl.BindingLayout[]
 function Shader:layout()
-	---@type lush.BindingLayout[]
+	---@type lusl.BindingLayout[]
 	local list = {}
 	for _, binding in ipairs(self.bindings) do
 		---@type ("VERTEX"|"FRAGMENT"|"COMPUTE")[]
@@ -241,8 +241,8 @@ function Shader:layout()
 	return list
 end
 
----@param block lush.ir.Block
----@param pairs table<lush.Binding, lush.Binding>
+---@param block lusl.ir.Block
+---@param pairs table<lusl.Binding, lusl.Binding>
 ---@param name string
 ---@return nil
 local function findPairs(block, pairs, name)
@@ -251,7 +251,7 @@ local function findPairs(block, pairs, name)
 			local texture, sampler = item.texture, item.sampler
 			if item.uses > 0 and texture and sampler then
 				if pairs[texture] and pairs[texture] ~= sampler then
-					error(string.format("lush: `%s` reads `%s` with two samplers, which OpenGL cannot do", name, texture.name), 0)
+					error(string.format("lusl: `%s` reads `%s` with two samplers, which OpenGL cannot do", name, texture.name), 0)
 				end
 				pairs[texture] = sampler
 			end
@@ -265,7 +265,7 @@ end
 --- Which sampler each texture is read with. OpenGL has both in one, at the binding of the texture.
 ---@return table<string, string>
 function Shader:samplerPairs()
-	---@type table<lush.Binding, lush.Binding>
+	---@type table<lusl.Binding, lusl.Binding>
 	local found = {}
 	for _, stage in ipairs(STAGES) do
 		if self.spec[stage] then
@@ -282,19 +282,19 @@ end
 
 local shader = {}
 
----@param spec lush.ShaderSpec
----@return lush.Shader
+---@param spec lusl.ShaderSpec
+---@return lusl.Shader
 function shader.new(spec)
 	local name = spec.name or "shader"
-	---@type lush.Binding[]
+	---@type lusl.Binding[]
 	local bindings = {}
 	---@type table<string, string>
 	local taken = {}
 	for index, key in ipairs(sortedNames(spec.bindings)) do
-		local given = spec.bindings and spec.bindings[key] or error("lush: there is no binding " .. key)
+		local given = spec.bindings and spec.bindings[key] or error("lusl: there is no binding " .. key)
 		local at = given.group .. "." .. given.binding
 		if taken[at] then
-			error(string.format("lush: `%s` and `%s` of `%s` have the same binding", taken[at], key, name), 0)
+			error(string.format("lusl: `%s` and `%s` of `%s` have the same binding", taken[at], key, name), 0)
 		end
 		taken[at] = key
 		local binding = values.binding({

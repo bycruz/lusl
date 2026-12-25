@@ -1,20 +1,20 @@
 local ffi = require("ffi")
 local test = require("lde-test")
-local S = require("lush")
-local layout = require("lush.layout")
+local S = require("lusl")
+local layout = require("lusl.layout")
 local gpu = require("tests.fixtures.gpu")
 local tools = require("tests.fixtures.tools")
 
 --- A type as the compiler sees it, which the checker keeps apart from what users see.
 ---@generic T, Stored
----@param held lush.Type<T, Stored>
----@return lush.ir.Type
+---@param held lusl.Type<T, Stored>
+---@return lusl.ir.Type
 local function inner(held)
-	return held --[[@as unknown]] --[[@as lush.ir.Type]]
+	return held --[[@as unknown]] --[[@as lusl.ir.Type]]
 end
 
----@param held lush.ir.Type
----@param rule lush.LayoutRule
+---@param held lusl.ir.Type
+---@param rule lusl.LayoutRule
 ---@return string
 local function offsets(held, rule)
 	local whole = layout.of(held, rule)
@@ -50,7 +50,7 @@ end)
 test.it("the order is the same in every process", function()
 	local script = [[
 		package.path = "./target/?.lua;./target/?/init.lua"
-		local S, layout = require("lush"), require("lush.layout")
+		local S, layout = require("lusl"), require("lusl.layout")
 		local fields = {}
 		local kinds = { S.float, S.vec2, S.vec3, S.vec4, S.mat4, S.int }
 		for index = 1, 40 do fields["field" .. (index * 7919) % 1000] = kinds[index % 6 + 1] end
@@ -78,15 +78,15 @@ end)
 
 test.it("a declared order that a rule cannot express is an error", function()
 	local bad = S.struct("Bad", { a = S.float, b = S.vec3 }, { "a", "b" })
-	test.errors(function() S.storage(0, 0, bad) end, "lush: `b` of `Bad` is 12 bytes at 4 as declared, and std430 needs 12 at 16")
+	test.errors(function() S.storage(0, 0, bad) end, "lusl: `b` of `Bad` is 12 bytes at 4 as declared, and std430 needs 12 at 16")
 
 	local list = S.struct("List", { a = S.array(S.float, 4) }, { "a" })
 	S.storage(0, 0, list)
-	test.errors(function() S.uniform(0, 0, list) end, "lush: `a` of `List` is 16 bytes at 0 as declared, and std140 needs 64 at 0")
+	test.errors(function() S.uniform(0, 0, list) end, "lusl: `a` of `List` is 16 bytes at 0 as declared, and std140 needs 64 at 0")
 
 	local odd = S.struct("Odd", { a = S.vec3, b = S.float, c = S.float }, { "a", "b", "c" })
 	S.storage(0, 0, odd)
-	test.errors(function() S.storage(0, 0, S.array(odd)) end, "lush: `Odd` is 20 bytes as declared, and std430 needs 32 for each in an array")
+	test.errors(function() S.storage(0, 0, S.array(odd)) end, "lusl: `Odd` is 20 bytes as declared, and std430 needs 32 for each in an array")
 end)
 
 test.it("a declared order has to have every field once", function()
@@ -102,7 +102,7 @@ local Scene = S.struct("Scene", {
 	list = Inners, pairs = Pairs, whole = S.mat4,
 })
 
----@param rule lush.LayoutRule
+---@param rule lusl.LayoutRule
 ---@param size integer
 ---@return string
 local function written(rule, size)
@@ -117,8 +117,8 @@ local function written(rule, size)
 end
 
 --- Writes one field of the scene per invocation.
----@param shader lush.Shader
----@param rule lush.LayoutRule
+---@param shader lusl.Shader
+---@param rule lusl.LayoutRule
 ---@param kind "storage-buffer"|"uniform-buffer"
 ---@return nil
 local function readsBack(shader, rule, kind)

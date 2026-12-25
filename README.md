@@ -1,10 +1,10 @@
-# lush
+# lusl
 
 Shaders written in Lua, once, for every backend of [hood](https://github.com/bycruz/hood): WGSL, GLSL 450 for Vulkan,
 GLSL 430 for OpenGL, and SPIR-V.
 
 ```lua
-local S = require("lush")
+local S = require("lusl")
 
 local Camera = S.struct("Camera", { viewProj = S.mat4, eyePos = S.vec3, time = S.float })
 
@@ -39,16 +39,16 @@ local wgsl = shader:emit("fragment", "wgsl") -- or "glsl450", "glsl430", "spirv"
 ```
 
 - **It is Lua.** `if`, `for`, `while`, `break`, `continue`, early returns, `and`/`or`, local variables and helper
-  functions work as they are. lush reads the bytecode of the function, so it needs no source files, no build step and no
+  functions work as they are. lusl reads the bytecode of the function, so it needs no source files, no build step and no
   other program: it also runs on a phone and in a web page.
 - **It is typed.** [lye](https://github.com/lye-org/lye) knows the fields of `io` and their types from the tables above
   them. A wrong name, swizzle, argument or output is an error in the editor.
-- **It says where.** ``fog.lua:26: lush: fragment shader of `fog`: `*` does not take vec2 and vec3``
+- **It says where.** ``fog.lua:26: lusl: fragment shader of `fog`: `*` does not take vec2 and vec3``
 
 ## What to know
 
 - `io` has everything: bindings, what the stage reads, and what it writes. A varying is written in `vertex` and read in
-  `fragment`; lush gives it a location. Built-in values are there too: `position`, `vertexIndex`, `instanceIndex`,
+  `fragment`; lusl gives it a location. Built-in values are there too: `position`, `vertexIndex`, `instanceIndex`,
   `fragCoord`, `frontFacing`, `fragDepth`, and `globalId`, `localId`, `groupId`, `localIndex` in `compute`.
 - Vectors are values. Writing a component of a local vector does not change where it came from.
 - Lists in Lua start at 1. Arrays in buffers start at 0, as C arrays do in LuaJIT.
@@ -59,7 +59,7 @@ local wgsl = shader:emit("fragment", "wgsl") -- or "glsl450", "glsl430", "spirv"
 
 ## Data for buffers
 
-lush decides where the fields of a struct are, and leaves few holes. Write to them by name, through the C type it makes.
+lusl decides where the fields of a struct are, and leaves few holes. Write to them by name, through the C type it makes.
 Do not initialise that type with a list of values: the order is not the one in your source.
 
 ```lua
@@ -81,4 +81,4 @@ A prototype. `examples/wonderland.lua` is the shader of wonderland, and draws th
 [docs/design.md](docs/design.md) has the reasons and what is missing.
 
 `lde test` needs `glslc`, SPIRV-Tools and a Vulkan device. The test of WGSL is skipped without a browser
-(`LUSH_PLAYWRIGHT`, see `tests/wgsl.test.lua`).
+(`LUSL_PLAYWRIGHT`, see `tests/wgsl.test.lua`).

@@ -1,6 +1,6 @@
 --- Mistakes lye has to find. A line that ends in `--!` has one, and no other line does.
 
-local S = require("lush")
+local S = require("lusl")
 
 local Light = S.struct("Light", { at = S.vec3, power = S.float })
 local Lights = S.array(Light)
@@ -31,8 +31,8 @@ return S.shader({
 	end,
 
 	fragment = function(io)
-		---@param uv lush.vec2
-		---@return lush.vec4
+		---@param uv lusl.vec2
+		---@return lusl.vec4
 		local function read(uv) return S.sample(io.picture, io.smooth, uv) end
 
 		local light = io.lights[io.vCount]

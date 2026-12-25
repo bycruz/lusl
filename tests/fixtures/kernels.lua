@@ -1,6 +1,6 @@
---- Lua functions of three numbers which run on the CPU and, through lush, on a GPU.
+--- Lua functions of three numbers which run on the CPU and, through lusl, on a GPU.
 
-local S = require("lush")
+local S = require("lusl")
 
 ---@alias tests.Kernel fun(a: number, b: number, c: number): number
 
@@ -18,7 +18,7 @@ for _, a in ipairs({ -3, -1, 0, 0.5, 1, 2, 7 }) do
 end
 
 ---@param kernel tests.Kernel
----@return lush.Shader
+---@return lusl.Shader
 function kernels.shader(kernel)
 	return S.shader({
 		name = "kernel",

@@ -1,5 +1,5 @@
---- Hands the WGSL to a browser. Needs node and playwright: set LUSH_PLAYWRIGHT to a directory which
---- has it in its node_modules, and LUSH_CHROMIUM to a Chromium with WebGPU.
+--- Hands the WGSL to a browser. Needs node and playwright: set LUSL_PLAYWRIGHT to a directory which
+--- has it in its node_modules, and LUSL_CHROMIUM to a Chromium with WebGPU.
 
 local test = require("lde-test")
 local kernels = require("tests.fixtures.kernels")
@@ -37,7 +37,7 @@ end
 local function job()
 	local render, compute = {}, {}
 	for _, name in ipairs({ "examples.pbr", "examples.wonderland" }) do
-		local shader = require(name) --[[@as lush.Shader]]
+		local shader = require(name) --[[@as lusl.Shader]]
 		local vertex = shader:emit("vertex", "wgsl")
 		render[#render + 1] = string.format('{"name":%s,"vertex":%s,"fragment":%s,"attributes":%s}', quote(name), quote(vertex),
 			quote(shader:emit("fragment", "wgsl")), attributes(vertex))
@@ -50,7 +50,7 @@ local function job()
 	return string.format('{"render":[%s],"compute":[%s]}', table.concat(render, ","), table.concat(compute, ","))
 end
 
-test.skipIf(os.getenv("LUSH_PLAYWRIGHT") == nil)("a browser takes the WGSL, and gets the results of Lua", function()
+test.skipIf(os.getenv("LUSL_PLAYWRIGHT") == nil)("a browser takes the WGSL, and gets the results of Lua", function()
 	local path = tools.write("job.json", job())
 	local pipe = assert(io.popen("node tests/fixtures/webgpu.mjs '" .. path .. "' 2>&1"))
 	local output = pipe:read("*a") or ""

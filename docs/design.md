@@ -20,7 +20,7 @@ be told apart.
 
 **A plugin or build step** would work in a checkout only, and lye's types already reach far enough without one.
 
-**Bytecode** is what lush uses. `string.dump` has a versioned format (2), which is byte for byte the same in LuaJIT, lde and
+**Bytecode** is what lusl uses. `string.dump` has a versioned format (2), which is byte for byte the same in LuaJIT, lde and
 lj, also in WebAssembly.
 
 ## Stages of the compiler
@@ -55,13 +55,13 @@ What the experiments with lye 0.2.2 showed, and the difference it made to the fi
 - Vectors have a private `kind` field, because lye compares classes by their fields. All 336 swizzles of a `vec4`, twice,
   are listed in `vectors.lua`, which `tools/vectors.lua` writes.
 
-Not found by the checker, but by lush when it compiles: `vec2 * vec3`, `int + uint`, writing a new field or an input, an
+Not found by the checker, but by lusl when it compiles: `vec2 * vec3`, `int + uint`, writing a new field or an input, an
 output nobody writes. lye gives up on a long expression which a function captures and says `any`; a long list of
-constants needs `---@type lush.vec3[]`, and array types in a large struct need a name of their own.
+constants needs `---@type lusl.vec3[]`, and array types in a large struct need a name of their own.
 
 ## Struct layout
 
-A struct is a table by name, and lush owns the order of its fields, as Rust does by default. It takes the largest field
+A struct is a table by name, and lusl owns the order of its fields, as Rust does by default. It takes the largest field
 that fits where the last one ended, so a number fills the four bytes after a `vec3`. Ties go by alignment, size and then
 name, never by the order of `pairs`, which can change between processes. One order serves std140 and std430: the better of
 the two that are best for each. An array without a length is last.
@@ -93,5 +93,5 @@ layout = device:createBindGroupLayout(shader:layout())
 - Helpers return one value, not a table, and take no part of a buffer.
 - A long chain where one side samples or reads a buffer can write a block twice.
 - OpenGL output is only compiled by glslc, never drawn. `instanceIndex` does not count the first instance there.
-- WGSL and OpenGL have other conventions for clip space than Vulkan. lush leaves that to hood.
+- WGSL and OpenGL have other conventions for clip space than Vulkan. lusl leaves that to hood.
 - The output is not made for reading: names repeat with numbers, and `>` appears as `<` with its sides swapped.

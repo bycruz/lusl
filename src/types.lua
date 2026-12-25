@@ -1,31 +1,31 @@
 --- The types of the IR. Every type is one table, so two types are the same exactly when they are
 --- equal. Calling a type outside a shader makes a constant; inside a shader it is a constructor.
 
-local constant = require("lush.constant")
+local constant = require("lusl.constant")
 
----@alias lush.ir.ScalarName "float"|"int"|"uint"|"bool"
----@alias lush.ir.Kind "scalar"|"vector"|"matrix"|"array"|"struct"|"texture"|"sampler"|"storageTexture"
+---@alias lusl.ir.ScalarName "float"|"int"|"uint"|"bool"
+---@alias lusl.ir.Kind "scalar"|"vector"|"matrix"|"array"|"struct"|"texture"|"sampler"|"storageTexture"
 
----@class lush.ir.Field
+---@class lusl.ir.Field
 ---@field name string
----@field type lush.ir.Type
+---@field type lusl.ir.Type
 
----@class lush.ir.Type
----@field kind lush.ir.Kind
+---@class lusl.ir.Type
+---@field kind lusl.ir.Kind
 ---@field name string
----@field scalar lush.ir.ScalarName the component type, "float" for what has none
+---@field scalar lusl.ir.ScalarName the component type, "float" for what has none
 ---@field size integer components of a vector, columns of a matrix, else 1
----@field element lush.ir.Type? what an array holds
+---@field element lusl.ir.Type? what an array holds
 ---@field count integer? the length of an array, nil when the buffer decides it
----@field fields lush.ir.Field[]?
+---@field fields lusl.ir.Field[]?
 ---@field isArrayed boolean? a texture with layers
 ---@field isFixed boolean? a struct whose offsets are those of its declaration
 ---@field format string? the texel format of a storage texture
 local Type = {}
 Type.__index = Type
 
----@param ... number|lush.Constant
----@return lush.Constant|number
+---@param ... number|lusl.Constant
+---@return lusl.Constant|number
 function Type:__call(...)
 	return constant.new(self, ...)
 end
@@ -35,24 +35,24 @@ function Type:__tostring()
 	return self.name
 end
 
----@class lush.ir.TypeOptions
----@field scalar lush.ir.ScalarName?
+---@class lusl.ir.TypeOptions
+---@field scalar lusl.ir.ScalarName?
 ---@field size integer?
----@field element lush.ir.Type?
+---@field element lusl.ir.Type?
 ---@field count integer?
----@field fields lush.ir.Field[]?
+---@field fields lusl.ir.Field[]?
 ---@field isArrayed boolean?
 ---@field format string?
 
 local types = {}
 
----@param kind lush.ir.Kind
+---@param kind lusl.ir.Kind
 ---@param name string
----@param options lush.ir.TypeOptions?
----@return lush.ir.Type
+---@param options lusl.ir.TypeOptions?
+---@return lusl.ir.Type
 local function new(kind, name, options)
 	options = options or {}
-	---@type lush.ir.Type
+	---@type lusl.ir.Type
 	local made = {
 		kind = kind,
 		name = name,
@@ -67,7 +67,7 @@ local function new(kind, name, options)
 	return setmetatable(made, Type)
 end
 
----@type table<lush.ir.ScalarName, lush.ir.Type[]>
+---@type table<lusl.ir.ScalarName, lusl.ir.Type[]>
 local bySize = {
 	float = {
 		new("scalar", "float"), new("vector", "vec2", { size = 2 }),
@@ -98,19 +98,19 @@ types.texture2DArray = new("texture", "texture2DArray", { isArrayed = true })
 types.sampler = new("sampler", "sampler")
 
 --- The scalar or vector with that many components.
----@param scalar lush.ir.ScalarName
+---@param scalar lusl.ir.ScalarName
 ---@param size integer
----@return lush.ir.Type
+---@return lusl.ir.Type
 function types.sized(scalar, size)
-	return bySize[scalar][size] or error("lush: there is no vector of " .. size)
+	return bySize[scalar][size] or error("lusl: there is no vector of " .. size)
 end
 
----@type table<lush.ir.Type, table<integer, lush.ir.Type>>
+---@type table<lusl.ir.Type, table<integer, lusl.ir.Type>>
 local arrays = setmetatable({}, { __mode = "k" })
 
----@param element lush.ir.Type
+---@param element lusl.ir.Type
 ---@param count integer?
----@return lush.ir.Type
+---@return lusl.ir.Type
 function types.array(element, count)
 	local ofElement = arrays[element]
 	if not ofElement then
@@ -126,17 +126,17 @@ function types.array(element, count)
 end
 
 ---@param name string
----@param fields lush.ir.Field[]
----@return lush.ir.Type
+---@param fields lusl.ir.Field[]
+---@return lusl.ir.Type
 function types.struct(name, fields)
 	return new("struct", name, { fields = fields })
 end
 
----@type table<string, lush.ir.Type>
+---@type table<string, lusl.ir.Type>
 local storageTextures = {}
 
 ---@param format string
----@return lush.ir.Type
+---@return lusl.ir.Type
 function types.storageTexture2D(format)
 	local made = storageTextures[format]
 	if not made then
@@ -147,13 +147,13 @@ function types.storageTexture2D(format)
 end
 
 ---@param value unknown
----@return value is lush.ir.Type
+---@return value is lusl.ir.Type
 function types.isType(value)
 	return type(value) == "table" and getmetatable(value) == Type
 end
 
 --- Whether the buffer decides how long it is.
----@param held lush.ir.Type
+---@param held lusl.ir.Type
 ---@return boolean
 function types.isOpen(held)
 	local last = held.fields and held.fields[#held.fields]
@@ -162,7 +162,7 @@ function types.isOpen(held)
 end
 
 --- Whether a register can hold it: a value and not a place or a resource.
----@param held lush.ir.Type
+---@param held lusl.ir.Type
 ---@return boolean
 function types.isValue(held)
 	return held.kind == "scalar" or held.kind == "vector" or held.kind == "matrix"

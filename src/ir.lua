@@ -2,31 +2,31 @@
 --- and of the values computed between them. Values are only ever assigned once, what changes is in
 --- a variable.
 
----@alias lush.ir.RootKind "variable"|"uniform"|"storage"|"input"|"output"|"constant"
+---@alias lusl.ir.RootKind "variable"|"uniform"|"storage"|"input"|"output"|"constant"
 
 --- Something with an address: a variable, a buffer, an input or an output of the stage.
----@class lush.ir.Root
----@field kind lush.ir.RootKind
+---@class lusl.ir.Root
+---@field kind lusl.ir.RootKind
 ---@field name string
----@field type lush.ir.Type
+---@field type lusl.ir.Type
 ---@field isWritable boolean
 ---@field builtin string? "position", "vertexIndex", ...
 ---@field location integer?
 ---@field isFlat boolean?
----@field binding lush.Binding?
----@field value lush.ir.Node? what a constant holds
+---@field binding lusl.Binding?
+---@field value lusl.ir.Node? what a constant holds
 
 --- One step from a place into it: a field, or an element.
----@class lush.ir.Step
----@field field lush.ir.Field?
----@field index lush.ir.Node?
+---@class lusl.ir.Step
+---@field field lusl.ir.Field?
+---@field index lusl.ir.Node?
 
----@class lush.ir.Place
----@field root lush.ir.Root
----@field path lush.ir.Step[]
----@field type lush.ir.Type
+---@class lusl.ir.Place
+---@field root lusl.ir.Root
+---@field path lusl.ir.Step[]
+---@field type lusl.ir.Type
 
----@alias lush.ir.Op
+---@alias lusl.ir.Op
 ---| "const" `value`
 ---| "construct" a vector, matrix or array of `args`
 ---| "binary" `name` of two args
@@ -42,19 +42,19 @@
 ---| "length" of the array at `place`
 ---| "name" a parameter or a loop's index
 
----@class lush.ir.Node
+---@class lusl.ir.Node
 ---@field isNode true
----@field op lush.ir.Op
----@field type lush.ir.Type
----@field args lush.ir.Node[]
+---@field op lusl.ir.Op
+---@field type lusl.ir.Type
+---@field args lusl.ir.Node[]
 ---@field name string
 ---@field label string? the local variable it was assigned to
 ---@field value number|boolean
 ---@field components integer[]
----@field place lush.ir.Place?
----@field callee lush.ir.Function?
----@field texture lush.Binding?
----@field sampler lush.Binding?
+---@field place lusl.ir.Place?
+---@field callee lusl.ir.Function?
+---@field texture lusl.Binding?
+---@field sampler lusl.Binding?
 ---@field uses integer how many live values and statements read it
 ---@field depth integer how many loops it is in
 ---@field isSettled boolean whether the variable it loads does not change any more
@@ -62,61 +62,61 @@
 local Node = { isNode = true }
 Node.__index = Node
 
----@alias lush.ir.StatementOp "variable"|"store"|"if"|"for"|"loop"|"break"|"continue"|"return"|"discard"|"write"
+---@alias lusl.ir.StatementOp "variable"|"store"|"if"|"for"|"loop"|"break"|"continue"|"return"|"discard"|"write"
 
----@class lush.ir.Statement
+---@class lusl.ir.Statement
 ---@field isNode false
----@field statement lush.ir.StatementOp
----@field root lush.ir.Root? of "variable"
----@field place lush.ir.Place? of "store"
----@field value lush.ir.Node? of "store", "return", "variable" and "write"
----@field condition lush.ir.Node? of "if"
----@field body lush.ir.Block the first branch of an "if", the body of a loop
----@field otherwise lush.ir.Block
----@field index lush.ir.Node? of "for"
----@field from lush.ir.Node?
----@field to lush.ir.Node?
+---@field statement lusl.ir.StatementOp
+---@field root lusl.ir.Root? of "variable"
+---@field place lusl.ir.Place? of "store"
+---@field value lusl.ir.Node? of "store", "return", "variable" and "write"
+---@field condition lusl.ir.Node? of "if"
+---@field body lusl.ir.Block the first branch of an "if", the body of a loop
+---@field otherwise lusl.ir.Block
+---@field index lusl.ir.Node? of "for"
+---@field from lusl.ir.Node?
+---@field to lusl.ir.Node?
 ---@field step number
----@field texture lush.Binding? of "write"
----@field at lush.ir.Node?
+---@field texture lusl.Binding? of "write"
+---@field at lusl.ir.Node?
 
----@alias lush.ir.Block table<integer, lush.ir.Node|lush.ir.Statement>
+---@alias lusl.ir.Block table<integer, lusl.ir.Node|lusl.ir.Statement>
 
----@class lush.ir.Function
+---@class lusl.ir.Function
 ---@field name string
----@field parameters lush.ir.Node[]
----@field returnType lush.ir.Type?
----@field body lush.ir.Block
+---@field parameters lusl.ir.Node[]
+---@field returnType lusl.ir.Type?
+---@field body lusl.ir.Block
 ---@field hasEffect boolean whether it writes something outside or discards
 ---@field hasBareReturn boolean whether a path ends without a result
 
----@class lush.ir.Module
+---@class lusl.ir.Module
 ---@field name string
----@field stage lush.Stage
----@field inputs lush.ir.Root[]
----@field outputs lush.ir.Root[]
----@field bindings lush.Binding[] the bindings it uses
----@field constants lush.ir.Root[]
----@field functions lush.ir.Function[] every function after the ones it calls
----@field main lush.ir.Function
+---@field stage lusl.Stage
+---@field inputs lusl.ir.Root[]
+---@field outputs lusl.ir.Root[]
+---@field bindings lusl.Binding[] the bindings it uses
+---@field constants lusl.ir.Root[]
+---@field functions lusl.ir.Function[] every function after the ones it calls
+---@field main lusl.ir.Function
 ---@field workgroupSize integer[]
 
 local ir = {}
 
----@type lush.ir.Node[]
+---@type lusl.ir.Node[]
 local NO_ARGS = {}
 ---@type integer[]
 local NO_COMPONENTS = {}
----@type lush.ir.Block
+---@type lusl.ir.Block
 local NO_BLOCK = {}
 
----@param op lush.ir.Op
----@param held lush.ir.Type
----@param args lush.ir.Node[]?
+---@param op lusl.ir.Op
+---@param held lusl.ir.Type
+---@param args lusl.ir.Node[]?
 ---@param name string?
----@return lush.ir.Node
+---@return lusl.ir.Node
 function ir.node(op, held, args, name)
-	---@type lush.ir.Node
+	---@type lusl.ir.Node
 	local node = {
 		isNode = true, op = op, type = held, args = args or NO_ARGS, name = name or "", value = 0, components = NO_COMPONENTS,
 		uses = 0, depth = 0, isKept = false, isSettled = false,
@@ -125,22 +125,22 @@ function ir.node(op, held, args, name)
 end
 
 ---@param value unknown
----@return value is lush.ir.Node
+---@return value is lusl.ir.Node
 function ir.isNode(value)
 	return type(value) == "table" and getmetatable(value) == Node
 end
 
 ---@param value number|boolean
----@param held lush.ir.Type
----@return lush.ir.Node
+---@param held lusl.ir.Type
+---@return lusl.ir.Node
 function ir.const(value, held)
 	local node = ir.node("const", held)
 	node.value = value
 	return node
 end
 
----@param place lush.ir.Place
----@return lush.ir.Node
+---@param place lusl.ir.Place
+---@return lusl.ir.Node
 function ir.load(place)
 	local node = ir.node("load", place.type)
 	node.place = place
@@ -148,30 +148,30 @@ function ir.load(place)
 end
 
 --- Reads a variable after the last write to it.
----@param root lush.ir.Root
----@return lush.ir.Node
+---@param root lusl.ir.Root
+---@return lusl.ir.Node
 function ir.settled(root)
 	local node = ir.load(ir.place(root))
 	node.isSettled = true
 	return node
 end
 
----@param op lush.ir.StatementOp
----@return lush.ir.Statement
+---@param op lusl.ir.StatementOp
+---@return lusl.ir.Statement
 function ir.statement(op)
 	return { isNode = false, statement = op, body = NO_BLOCK, otherwise = NO_BLOCK, step = 1 }
 end
 
----@param root lush.ir.Root
----@return lush.ir.Place
+---@param root lusl.ir.Root
+---@return lusl.ir.Place
 function ir.place(root)
 	return { root = root, path = {}, type = root.type }
 end
 
----@param place lush.ir.Place
----@param step lush.ir.Step
----@param held lush.ir.Type
----@return lush.ir.Place
+---@param place lusl.ir.Place
+---@param step lusl.ir.Step
+---@param held lusl.ir.Type
+---@return lusl.ir.Place
 function ir.into(place, step, held)
 	local path = {}
 	for index = 1, #place.path do path[index] = place.path[index] end
@@ -179,15 +179,15 @@ function ir.into(place, step, held)
 	return { root = place.root, path = path, type = held }
 end
 
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@param index integer
----@return lush.ir.Node
+---@return lusl.ir.Node
 function ir.arg(node, index)
-	return node.args[index] or error(string.format("lush: `%s` has no argument %d", node.op, index))
+	return node.args[index] or error(string.format("lusl: `%s` has no argument %d", node.op, index))
 end
 
 --- Whether every index on the way is a constant.
----@param place lush.ir.Place
+---@param place lusl.ir.Place
 ---@return boolean
 function ir.isFixed(place)
 	for _, step in ipairs(place.path) do
@@ -197,7 +197,7 @@ function ir.isFixed(place)
 end
 
 --- Whether a value can be computed again, or for nothing, without anyone noticing.
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@return boolean
 function ir.isPure(node)
 	if node.op == "texture" then return node.name == "size" end
@@ -206,7 +206,7 @@ function ir.isPure(node)
 	return true
 end
 
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@param depth integer
 ---@return nil
 local function use(node, depth)
@@ -221,7 +221,7 @@ local function use(node, depth)
 	end
 end
 
----@param block lush.ir.Block
+---@param block lusl.ir.Block
 ---@param depth integer
 ---@return nil
 local function setDepth(block, depth)
@@ -237,7 +237,7 @@ local function setDepth(block, depth)
 	end
 end
 
----@param block lush.ir.Block
+---@param block lusl.ir.Block
 ---@param depth integer
 ---@return nil
 local function countUses(block, depth)
@@ -263,7 +263,7 @@ local function countUses(block, depth)
 end
 
 --- Counts who reads each value. A value nobody reads is not part of the shader.
----@param func lush.ir.Function
+---@param func lusl.ir.Function
 ---@return nil
 function ir.countUses(func)
 	setDepth(func.body, 0)

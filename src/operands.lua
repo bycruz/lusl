@@ -17,7 +17,7 @@ for _, name in ipairs({ "POW", "BAND", "BOR", "BXOR", "BSHL", "BSHR", "BSAR" }) 
 
 local operands = {}
 
----@param instruction lush.Instruction
+---@param instruction lusl.Instruction
 ---@param argumentBase integer
 ---@param read fun(register: integer)
 ---@param write fun(register: integer)

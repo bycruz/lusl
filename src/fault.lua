@@ -1,6 +1,6 @@
 --- A mistake in a shader. The compiler adds which shader and which line it was at.
 
----@class lush.Fault
+---@class lusl.Fault
 ---@field message string
 local Fault = {}
 Fault.__index = Fault
@@ -15,7 +15,7 @@ function fault.raise(message, ...)
 end
 
 ---@param value unknown
----@return value is lush.Fault
+---@return value is lusl.Fault
 function fault.is(value)
 	return type(value) == "table" and getmetatable(value) == Fault
 end

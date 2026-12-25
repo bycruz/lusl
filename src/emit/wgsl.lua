@@ -1,27 +1,27 @@
 --- WGSL. Inputs and outputs are parameters and results there; they are kept in private variables so
 --- that helper functions reach them as in GLSL.
 
-local layout = require("lush.layout")
-local names = require("lush.emit.names")
-local text = require("lush.emit.text")
+local layout = require("lusl.layout")
+local names = require("lusl.emit.names")
+local text = require("lusl.emit.text")
 
----@class lush.Wgsl: lush.Dialect
----@field structNames table<lush.LayoutRule, table<lush.ir.Type, string>>
+---@class lusl.Wgsl: lusl.Dialect
+---@field structNames table<lusl.LayoutRule, table<lusl.ir.Type, string>>
 local Wgsl = { builtin = "wgsl", loop = "loop {" }
 Wgsl.__index = Wgsl
 
----@type table<lush.ir.ScalarName, string>
+---@type table<lusl.ir.ScalarName, string>
 local SCALARS = { float = "f32", int = "i32", uint = "u32", bool = "bool" }
----@type table<lush.ir.ScalarName, string>
+---@type table<lusl.ir.ScalarName, string>
 local SUFFIX = { float = "f", int = "i", uint = "u", bool = "<bool>" }
 
 --- The name of a built-in value, its type in WGSL, and what turns it into the type it has here.
----@class lush.WgslBuiltin
+---@class lusl.WgslBuiltin
 ---@field name string
 ---@field type string
 ---@field convert string?
 
----@type table<string, lush.WgslBuiltin>
+---@type table<string, lusl.WgslBuiltin>
 local BUILTINS = {
 	position = { name = "position", type = "vec4f" }, vertexIndex = { name = "vertex_index", type = "u32", convert = "i32" },
 	instanceIndex = { name = "instance_index", type = "u32", convert = "i32" }, fragCoord = { name = "position", type = "vec4f" },
@@ -30,7 +30,7 @@ local BUILTINS = {
 	localIndex = { name = "local_invocation_index", type = "u32" }, groupId = { name = "workgroup_id", type = "vec3u" },
 }
 
----@param held lush.ir.Type
+---@param held lusl.ir.Type
 ---@return string
 function Wgsl:typeName(held)
 	if held.kind == "scalar" then return SCALARS[held.scalar] or "f32" end
@@ -43,8 +43,8 @@ function Wgsl:typeName(held)
 end
 
 --- Elements of an array in a uniform buffer are 16 bytes apart, which WGSL only does for structs.
----@param held lush.ir.Type
----@param rule lush.LayoutRule
+---@param held lusl.ir.Type
+---@param rule lusl.LayoutRule
 ---@return boolean
 local function isWide(held, rule)
 	local element = held.kind == "array" and held.element
@@ -53,8 +53,8 @@ local function isWide(held, rule)
 end
 
 --- The type of something in a buffer.
----@param held lush.ir.Type
----@param rule lush.LayoutRule
+---@param held lusl.ir.Type
+---@param rule lusl.LayoutRule
 ---@return string
 function Wgsl:storedName(held, rule)
 	if held.fields then return self.structNames[rule][held] or held.name end
@@ -66,7 +66,7 @@ function Wgsl:storedName(held, rule)
 	return self:typeName(held)
 end
 
----@param held lush.ir.Type
+---@param held lusl.ir.Type
 ---@param value number|boolean
 ---@return string
 function Wgsl:constant(held, value)
@@ -75,8 +75,8 @@ function Wgsl:constant(held, value)
 	return string.format("%d%s", value, held.scalar == "uint" and "u" or "")
 end
 
----@param writer lush.Writer
----@param root lush.ir.Root
+---@param writer lusl.Writer
+---@param root lusl.ir.Root
 ---@return string
 function Wgsl:root(writer, root)
 	if root.kind ~= "input" and root.kind ~= "output" then return writer:nameOf(root) end
@@ -86,7 +86,7 @@ function Wgsl:root(writer, root)
 	return convert and convert .. "(" .. name .. ")" or name
 end
 
----@param place lush.ir.Place
+---@param place lusl.ir.Place
 ---@param depth integer
 ---@return string
 function Wgsl:element(place, depth)
@@ -98,7 +98,7 @@ function Wgsl:element(place, depth)
 end
 
 ---@param name string
----@param held lush.ir.Type
+---@param held lusl.ir.Type
 ---@param value string?
 ---@return string
 function Wgsl:variable(name, held, value)
@@ -106,7 +106,7 @@ function Wgsl:variable(name, held, value)
 end
 
 ---@param name string
----@param _ lush.ir.Type
+---@param _ lusl.ir.Type
 ---@param value string
 ---@return string
 function Wgsl:let(name, _, value) return string.format("let %s = %s;", name, value) end
@@ -126,12 +126,12 @@ function Wgsl:modulo(left, right) return string.format("(%s - %s * floor(%s / %s
 ---@return string
 function Wgsl:length(place) return "i32(arrayLength(&" .. place .. "))" end
 
----@param writer lush.Writer
----@param node lush.ir.Node
+---@param writer lusl.Writer
+---@param node lusl.ir.Node
 ---@param args string[]
 ---@return string
 function Wgsl:texture(writer, node, args)
-	local texture = node.texture or error("lush: a texture operation without a texture")
+	local texture = node.texture or error("lusl: a texture operation without a texture")
 	local name = writer:nameOf(texture)
 	if node.name == "size" then return "vec2i(textureDimensions(" .. name .. "))" end
 	if node.name == "fetch" then return string.format("textureLoad(%s, %s)", name, table.concat(args, ", ")) end
@@ -141,8 +141,8 @@ function Wgsl:texture(writer, node, args)
 		table.concat(args, ", "))
 end
 
----@param writer lush.Writer
----@param texture lush.Binding
+---@param writer lusl.Writer
+---@param texture lusl.Binding
 ---@param at string
 ---@param value string
 ---@return string
@@ -151,21 +151,21 @@ function Wgsl:write(writer, texture, at, value)
 end
 
 ---@param name string
----@param held lush.ir.Type
+---@param held lusl.ir.Type
 ---@return string
 function Wgsl:parameter(name, held) return name .. ": " .. self:typeName(held) end
 
 ---@param name string
 ---@param parameters string[]
----@param result lush.ir.Type?
+---@param result lusl.ir.Type?
 ---@return string
 function Wgsl:signature(name, parameters, result)
 	return string.format("fn %s(%s)%s", name, table.concat(parameters, ", "), result and " -> " .. self:typeName(result) or "")
 end
 
----@param writer lush.Writer
----@param held lush.ir.Type
----@param rule lush.LayoutRule
+---@param writer lusl.Writer
+---@param held lusl.ir.Type
+---@param rule lusl.LayoutRule
 ---@return nil
 function Wgsl:struct(writer, held, rule)
 	local whole = layout.of(held, rule)
@@ -186,8 +186,8 @@ function Wgsl:struct(writer, held, rule)
 	writer:line("}")
 end
 
----@param writer lush.Writer
----@param element lush.ir.Type
+---@param writer lusl.Writer
+---@param element lusl.ir.Type
 ---@return nil
 function Wgsl:wide(writer, element)
 	local name = "Wide_" .. self:typeName(element)
@@ -196,8 +196,8 @@ function Wgsl:wide(writer, element)
 	writer:line(string.format("struct %s { @size(16) value: %s }", name, self:typeName(element)))
 end
 
----@param writer lush.Writer
----@param binding lush.Binding
+---@param writer lusl.Writer
+---@param binding lusl.Binding
 ---@return nil
 function Wgsl:binding(writer, binding)
 	local head = string.format("@group(%d) @binding(%d) var", binding.group, binding.binding)
@@ -218,9 +218,9 @@ function Wgsl:binding(writer, binding)
 	end
 end
 
----@param writer lush.Writer
+---@param writer lusl.Writer
 ---@param name "Input"|"Output"
----@param roots lush.ir.Root[]
+---@param roots lusl.ir.Root[]
 ---@return nil
 function Wgsl:interface(writer, name, roots)
 	if #roots == 0 then return end
@@ -235,7 +235,7 @@ function Wgsl:interface(writer, name, roots)
 	writer:line(string.format("var<private> %s: %s;", name:lower(), name))
 end
 
----@param module lush.ir.Module
+---@param module lusl.ir.Module
 ---@return boolean
 local function hasSampling(module)
 	if module.stage ~= "fragment" then return false end
@@ -247,11 +247,11 @@ end
 
 local wgsl = {}
 
----@param module lush.ir.Module
+---@param module lusl.ir.Module
 ---@return string
 function wgsl.write(module)
 	local hasInput, hasOutput = #module.inputs > 0, #module.outputs > 0
-	---@type lush.Wgsl
+	---@type lusl.Wgsl
 	local dialect = setmetatable({
 		structNames = { std140 = {}, std430 = {} }, finish = hasOutput and "return output;" or "return;",
 	}, Wgsl)

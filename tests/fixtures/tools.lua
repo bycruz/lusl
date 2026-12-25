@@ -1,21 +1,21 @@
---- The tools which say whether what lush writes is right. lush itself needs none of them.
+--- The tools which say whether what lusl writes is right. lusl itself needs none of them.
 
 local ffi = require("ffi")
 
 ffi.cdef [[
 	int getpid(void);
-	typedef struct { size_t line, column, index; } lush_spv_position;
-	typedef struct { lush_spv_position position; char *error; bool isTextSource; } lush_spv_diagnostic;
+	typedef struct { size_t line, column, index; } lusl_spv_position;
+	typedef struct { lusl_spv_position position; char *error; bool isTextSource; } lusl_spv_diagnostic;
 	void *spvContextCreate(int environment);
 	void spvContextDestroy(void *context);
-	int spvValidateBinary(void *context, const uint32_t *words, size_t count, lush_spv_diagnostic **diagnostic);
-	void spvDiagnosticDestroy(lush_spv_diagnostic *diagnostic);
+	int spvValidateBinary(void *context, const uint32_t *words, size_t count, lusl_spv_diagnostic **diagnostic);
+	void spvDiagnosticDestroy(lusl_spv_diagnostic *diagnostic);
 ]]
 
 local tools = {}
 
 -- The test files run at the same time, each in its own process.
-local directory = string.format("%s/lush-tests-%d", os.getenv("TMPDIR") or "/tmp", ffi.C.getpid())
+local directory = string.format("%s/lusl-tests-%d", os.getenv("TMPDIR") or "/tmp", ffi.C.getpid())
 os.execute("mkdir -p '" .. directory .. "'")
 
 ---@param path string
@@ -75,7 +75,7 @@ function tools.validate(binary)
 	local words = ffi.new("uint32_t[?]", count)
 	ffi.copy(words, binary, #binary)
 	local context = library.spvContextCreate(1)
-	local diagnostic = ffi.new("lush_spv_diagnostic *[1]")
+	local diagnostic = ffi.new("lusl_spv_diagnostic *[1]")
 	local code = library.spvValidateBinary(context, words, count, diagnostic)
 	local problem
 	if code ~= 0 then

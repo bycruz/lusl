@@ -2,30 +2,30 @@
 
 local bit = require("bit")
 local ffi = require("ffi")
-local formats = require("lush.formats")
-local ir = require("lush.ir")
-local layout = require("lush.layout")
-local types = require("lush.types")
+local formats = require("lusl.formats")
+local ir = require("lusl.ir")
+local layout = require("lusl.layout")
+local types = require("lusl.types")
 
 ffi.cdef [[
-	typedef union { float value; uint32_t word; } lush_float_word;
+	typedef union { float value; uint32_t word; } lusl_float_word;
 ]]
-local floatWord = ffi.new("lush_float_word")
+local floatWord = ffi.new("lusl_float_word")
 
 local DECORATE, MEMBER_DECORATE = 71, 72
 local BUFFER_BLOCK, COLUMN_MAJOR, ARRAY_STRIDE, MATRIX_STRIDE, OFFSET, BLOCK = 3, 5, 6, 7, 35, 2
 
----@alias lush.StorageClass "UniformConstant"|"Input"|"Uniform"|"Output"|"Private"|"Function"
----@type table<lush.StorageClass, integer>
+---@alias lusl.StorageClass "UniformConstant"|"Input"|"Uniform"|"Output"|"Private"|"Function"
+---@type table<lusl.StorageClass, integer>
 local STORAGE_CLASSES = { UniformConstant = 0, Input = 1, Uniform = 2, Output = 3, Private = 6, Function = 7 }
 
----@alias lush.Section "capabilities"|"modes"|"decorations"|"globals"|"functions"
+---@alias lusl.Section "capabilities"|"modes"|"decorations"|"globals"|"functions"
 
----@class lush.Assembler
----@field sections table<lush.Section, integer[]>
+---@class lusl.Assembler
+---@field sections table<lusl.Section, integer[]>
 ---@field lastId integer
 ---@field known table<string, integer> ids of types and constants, by what they are
----@field structs table<lush.LayoutRule, table<lush.ir.Type, integer>>
+---@field structs table<lusl.LayoutRule, table<lusl.ir.Type, integer>>
 local Assembler = {}
 Assembler.__index = Assembler
 
@@ -96,8 +96,8 @@ function Assembler:declare(opcode, before, after)
 end
 
 --- The id of a type. In a buffer the same type has another id for each layout.
----@param held lush.ir.Type
----@param rule lush.LayoutRule?
+---@param held lusl.ir.Type
+---@param rule lusl.LayoutRule?
 ---@return integer
 function Assembler:type(held, rule)
 	if held.kind == "scalar" then
@@ -136,7 +136,7 @@ end
 
 ---@param made integer
 ---@param index integer
----@param held lush.ir.Type
+---@param held lusl.ir.Type
 ---@param offset integer
 ---@return nil
 function Assembler:member(made, index, held, offset)
@@ -149,8 +149,8 @@ function Assembler:member(made, index, held, offset)
 	end
 end
 
----@param held lush.ir.Type
----@param rule lush.LayoutRule
+---@param held lusl.ir.Type
+---@param rule lusl.LayoutRule
 ---@return integer
 function Assembler:struct(held, rule)
 	local made = self.structs[rule][held]
@@ -168,8 +168,8 @@ function Assembler:struct(held, rule)
 end
 
 --- The struct a buffer's variable has. A struct which ends in an open array has to be it itself.
----@param held lush.ir.Type
----@param rule lush.LayoutRule
+---@param held lusl.ir.Type
+---@param rule lusl.LayoutRule
 ---@return integer
 function Assembler:block(held, rule)
 	local decoration = rule == "std140" and BLOCK or BUFFER_BLOCK
@@ -186,14 +186,14 @@ function Assembler:block(held, rule)
 	return made
 end
 
----@param class lush.StorageClass
+---@param class lusl.StorageClass
 ---@param pointee integer
 ---@return integer
 function Assembler:pointer(class, pointee)
 	return self:declare(32, {}, { STORAGE_CLASSES[class], pointee })
 end
 
----@param class lush.StorageClass
+---@param class lusl.StorageClass
 ---@param pointee integer
 ---@param value integer?
 ---@return integer
@@ -208,14 +208,14 @@ function Assembler:variable(class, pointee, value)
 end
 
 ---@param value number
----@param held lush.ir.Type
+---@param held lusl.ir.Type
 ---@return integer
 function Assembler:integer(value, held)
 	return self:declare(43, { self:type(held) }, { value % 4294967296 --[[@as integer]] })
 end
 
 --- A node made of constants, as a constant.
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@return integer
 function Assembler:constant(node)
 	local held, value = node.type, node.value
@@ -223,7 +223,7 @@ function Assembler:constant(node)
 		if type(value) == "boolean" then return self:declare(value and 41 or 42, { self:type(held) }, {}) end
 		if held.scalar ~= "float" then return self:integer(value, held) end
 		if value ~= value or value == math.huge or value == -math.huge then
-			error("lush: a shader cannot have the constant " .. tostring(value), 0)
+			error("lusl: a shader cannot have the constant " .. tostring(value), 0)
 		end
 		floatWord.value = value
 		return self:declare(43, { self:type(held) }, { tonumber(floatWord.word) --[[@as integer]] })
@@ -239,7 +239,7 @@ function Assembler:constant(node)
 end
 
 --- `vec4(vec3(0), 1)`: the parts of a constant vector are its components.
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@return integer
 function Assembler:flattened(node)
 	---@type integer[]
@@ -275,9 +275,9 @@ end
 
 local assembler = {}
 
----@return lush.Assembler
+---@return lusl.Assembler
 function assembler.new()
-	---@type lush.Assembler
+	---@type lusl.Assembler
 	local made = {
 		sections = { capabilities = {}, modes = {}, decorations = {}, globals = {}, functions = {} },
 		lastId = 0, known = {}, structs = { std140 = {}, std430 = {} },

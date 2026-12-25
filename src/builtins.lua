@@ -1,20 +1,20 @@
 --- The functions a shader can call which are not written in Lua.
 
 local bit = require("bit")
-local fault = require("lush.fault")
-local ir = require("lush.ir")
-local ops = require("lush.ops")
-local types = require("lush.types")
-local values = require("lush.values")
+local fault = require("lusl.fault")
+local ir = require("lusl.ir")
+local ops = require("lusl.ops")
+local types = require("lusl.types")
+local values = require("lusl.values")
 
 --- How a function's arguments and result relate:
 --- "any": every argument is made as wide as the widest, int, uint or float; "float": the same,
 --- float only; "scalar": like float, but the result is one number; "matrix": one matrix.
----@alias lush.Shape "any"|"float"|"scalar"|"matrix"
+---@alias lusl.Shape "any"|"float"|"scalar"|"matrix"
 
----@class lush.Builtin
+---@class lusl.Builtin
 ---@field count integer how many arguments
----@field shape lush.Shape
+---@field shape lusl.Shape
 ---@field glsl string
 ---@field wgsl string
 ---@field spirv integer|integer[]|string the number in GLSL.std.450
@@ -24,11 +24,11 @@ local values = require("lush.values")
 local builtins = {}
 
 ---@param count integer
----@param shape lush.Shape
+---@param shape lusl.Shape
 ---@param spirv integer|integer[]|string
 ---@param glsl string
 ---@param wgsl string?
----@return lush.Builtin
+---@return lusl.Builtin
 local function builtin(count, shape, spirv, glsl, wgsl)
 	return { count = count, shape = shape, spirv = spirv, glsl = glsl, wgsl = wgsl or glsl }
 end
@@ -36,14 +36,14 @@ end
 ---@param spirv string
 ---@param glsl string
 ---@param wgsl string?
----@return lush.Builtin
+---@return lusl.Builtin
 local function derivative(spirv, glsl, wgsl)
 	local made = builtin(1, "float", spirv, glsl, wgsl)
 	made.isFragment = true
 	return made
 end
 
----@type table<string, lush.Builtin>
+---@type table<string, lusl.Builtin>
 local FUNCTIONS = {
 	abs = builtin(1, "any", { 4, 5, 5 }, "abs"),
 	sign = builtin(1, "any", { 6, 7, 7 }, "sign"),
@@ -88,31 +88,31 @@ local FUNCTIONS = {
 }
 
 ---@param name string
----@return lush.Builtin
+---@return lusl.Builtin
 function builtins.of(name)
-	return FUNCTIONS[name] or error("lush: there is no function " .. name)
+	return FUNCTIONS[name] or error("lusl: there is no function " .. name)
 end
 
 --- What the compiler hands a function besides its arguments.
----@class lush.CallSite
----@field block lush.ir.Block
----@field stage lush.Stage
+---@class lusl.CallSite
+---@field block lusl.ir.Block
+---@field stage lusl.Stage
 
----@alias lush.Handler fun(site: lush.CallSite, args: unknown[]): unknown
+---@alias lusl.Handler fun(site: lusl.CallSite, args: unknown[]): unknown
 
 ---@param name string
 ---@param index integer
 ---@param value unknown
----@return lush.Operand
+---@return lusl.Operand
 local function operand(name, index, value)
 	if ops.isOperand(value) then return value end
 	fault.raise("argument %d of %s is not a value", index, name)
 end
 
 ---@param name string
----@param site lush.CallSite
+---@param site lusl.CallSite
 ---@param args unknown[]
----@return lush.ir.Node
+---@return lusl.ir.Node
 local function call(name, site, args)
 	local known = builtins.of(name)
 	if #args ~= known.count then fault.raise("%s takes %d arguments, not %d", name, known.count, #args) end
@@ -134,47 +134,47 @@ local function call(name, site, args)
 	if known.shape ~= "any" or isAllConstant then scalar = "float" end
 	if name == "cross" and size ~= 3 then fault.raise("cross takes two vec3") end
 
-	---@type lush.ir.Node[]
+	---@type lusl.ir.Node[]
 	local nodes = {}
 	for index = 1, known.count do
 		local value = operand(name, index, args[index])
 		local held = ops.typeOf(value)
 		if known.shape ~= "matrix" then
-			local wanted = types.sized(scalar --[[@as lush.ir.ScalarName]], held.size)
+			local wanted = types.sized(scalar --[[@as lusl.ir.ScalarName]], held.size)
 			local node = ops.expect(site.block, value, wanted, string.format("argument %d of %s", index, name))
 			nodes[index] = ops.splat(site.block, node, size)
 		else
 			nodes[index] = ops.lift(value)
 		end
 	end
-	local result = types.sized(scalar --[[@as lush.ir.ScalarName]], size)
+	local result = types.sized(scalar --[[@as lusl.ir.ScalarName]], size)
 	if known.shape == "matrix" then result = ops.typeOf(operand(name, 1, args[1])) end
 	if known.shape == "scalar" or name == "determinant" then result = types.float end
 	return ops.add(site.block, ir.node("builtin", result, nodes, name))
 end
 
 ---@param name string
----@return lush.Handler
+---@return lusl.Handler
 local function handlerOf(name)
 	return function(site, args) return call(name, site, args) end
 end
 
----@type table<string, lush.Handler>
+---@type table<string, lusl.Handler>
 local handlers = {}
 for name in pairs(FUNCTIONS) do handlers[name] = handlerOf(name) end
 
----@param site lush.CallSite
+---@param site lusl.CallSite
 ---@param name string
 ---@param value unknown
----@param kind lush.ir.Kind
----@return lush.Binding
+---@param kind lusl.ir.Kind
+---@return lusl.Binding
 local function binding(site, name, value, kind)
 	if values.isBinding(value) and value.type.kind == kind then return value end
 	fault.raise("%s needs a %s here", name, kind)
 end
 
 ---@param name "sample"|"sampleLevel"
----@return lush.Handler
+---@return lusl.Handler
 local function sampling(name)
 	return function(site, args)
 		local texture = binding(site, name, args[1], "texture")
@@ -185,7 +185,7 @@ local function sampling(name)
 		if isImplicit and site.stage ~= "fragment" then
 			fault.raise("sample only works in a fragment shader, use sampleLevel")
 		end
-		---@type lush.ir.Node[]
+		---@type lusl.ir.Node[]
 		local nodes = { ops.expect(site.block, operand(name, 3, args[3]), types.vec2, "the coordinate") }
 		for index = 4, count do
 			nodes[index - 2] = ops.expect(site.block, operand(name, index, args[index]), types.float, "argument " .. index)
@@ -197,16 +197,16 @@ local function sampling(name)
 end
 handlers.sample, handlers.sampleLevel = sampling("sample"), sampling("sampleLevel")
 
----@param site lush.CallSite
+---@param site lusl.CallSite
 ---@param args unknown[]
----@return lush.Operand
+---@return lusl.Operand
 function handlers.mul(site, args)
 	return ops.arithmetic(site.block, "mul", operand("mul", 1, args[1]), operand("mul", 2, args[2]))
 end
 
----@param site lush.CallSite
+---@param site lusl.CallSite
 ---@param args unknown[]
----@return lush.ir.Node|number
+---@return lusl.ir.Node|number
 function handlers.arrayLength(site, args)
 	local array = args[1]
 	if not values.isReference(array) or array.place.type.kind ~= "array" then
@@ -218,9 +218,9 @@ function handlers.arrayLength(site, args)
 	return ops.add(site.block, node)
 end
 
----@param site lush.CallSite
+---@param site lusl.CallSite
 ---@param args unknown[]
----@return lush.ir.Node
+---@return lusl.ir.Node
 function handlers.column(site, args)
 	local matrix, index = ops.lift(operand("column", 1, args[1])), args[2]
 	local size = matrix.type.size
@@ -233,14 +233,14 @@ function handlers.column(site, args)
 end
 
 --- `fetch(texture, texel [, layer], level)`: one texel, without a sampler.
----@param site lush.CallSite
+---@param site lusl.CallSite
 ---@param args unknown[]
----@return lush.ir.Node
+---@return lusl.ir.Node
 function handlers.fetch(site, args)
 	local texture = binding(site, "fetch", args[1], "texture")
 	local count = texture.type.isArrayed and 4 or 3
 	if #args ~= count then fault.raise("fetch of a %s takes %d arguments, not %d", texture.type.name, count, #args) end
-	---@type lush.ir.Node[]
+	---@type lusl.ir.Node[]
 	local nodes = { ops.expect(site.block, operand("fetch", 2, args[2]), types.ivec2, "the texel") }
 	for index = 3, count do
 		nodes[index - 1] = ops.expect(site.block, operand("fetch", index, args[index]), types.int, "argument " .. index)
@@ -250,9 +250,9 @@ function handlers.fetch(site, args)
 	return ops.add(site.block, node)
 end
 
----@param site lush.CallSite
+---@param site lusl.CallSite
 ---@param args unknown[]
----@return lush.ir.Node
+---@return lusl.ir.Node
 function handlers.textureSize(site, args)
 	local texture = args[1]
 	if not values.isBinding(texture) or (texture.type.kind ~= "texture" and texture.type.kind ~= "storageTexture") then
@@ -263,7 +263,7 @@ function handlers.textureSize(site, args)
 	return ops.add(site.block, node)
 end
 
----@param site lush.CallSite
+---@param site lusl.CallSite
 ---@param args unknown[]
 ---@return nil
 function handlers.write(site, args)
@@ -274,7 +274,7 @@ function handlers.write(site, args)
 	site.block[#site.block + 1] = statement
 end
 
----@param site lush.CallSite
+---@param site lusl.CallSite
 ---@param args unknown[]
 ---@return unknown
 function handlers.select(site, args)
@@ -290,7 +290,7 @@ function handlers.select(site, args)
 end
 
 --- Functions of `math` and `bit` a shader can call as they are.
----@type table<function, lush.Handler>
+---@type table<function, lusl.Handler>
 local lua = {
 	[math.pow] = handlers.pow, [math.atan2] = handlers.atan2, [math.log] = handlers.log, [math.rad] = handlers.radians,
 	[math.deg] = handlers.degrees, [math.abs] = handlers.abs, [math.floor] = handlers.floor, [math.ceil] = handlers.ceil,
@@ -303,9 +303,9 @@ local lua = {
 ---@param op "band"|"bor"|"bxor"|"shl"|"shr"
 ---@return nil
 local function bitwise(callee, op)
-	---@param site lush.CallSite
+	---@param site lusl.CallSite
 	---@param args unknown[]
-	---@return lush.ir.Node
+	---@return lusl.ir.Node
 	lua[callee] = function(site, args)
 		return ops.bitwise(site.block, op, operand(op, 1, args[1]), operand(op, 2, args[2]))
 	end
@@ -316,23 +316,23 @@ bitwise(bit.bxor, "bxor")
 bitwise(bit.lshift, "shl")
 bitwise(bit.rshift, "shr")
 
----@type table<function, lush.Handler>
+---@type table<function, lusl.Handler>
 local byFunction = setmetatable({}, { __index = lua })
 
---- The functions as they are on the `lush` module. They only mean something to the compiler.
+--- The functions as they are on the `lusl` module. They only mean something to the compiler.
 ---@return table<string, function>
 function builtins.stubs()
 	---@type table<string, function>
 	local stubs = {}
 	for name, handler in pairs(handlers) do
 		local function stub()
-			error("lush: " .. name .. " only works inside a shader", 2)
+			error("lusl: " .. name .. " only works inside a shader", 2)
 		end
 		byFunction[stub] = handler
 		stubs[name] = stub
 	end
 	local function discard()
-		error("lush: discard only works inside a shader", 2)
+		error("lusl: discard only works inside a shader", 2)
 	end
 	stubs.discard = discard
 	builtins.discard = discard
@@ -340,7 +340,7 @@ function builtins.stubs()
 end
 
 ---@param callee function
----@return lush.Handler?
+---@return lusl.Handler?
 function builtins.handler(callee)
 	return byFunction[callee]
 end

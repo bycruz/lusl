@@ -1,7 +1,7 @@
 --- SPIR-V 1.0, which every Vulkan driver takes, written without a compiler in between.
 
-local assembler = require("lush.emit.assembler")
-local instructions = require("lush.emit.instructions")
+local assembler = require("lusl.emit.assembler")
+local instructions = require("lusl.emit.instructions")
 
 ---@type table<string, integer>
 local BUILTINS = {
@@ -12,11 +12,11 @@ local BUILTINS = {
 ---@param name string
 ---@return integer
 local function builtinOf(name)
-	return BUILTINS[name] or error("lush: SPIR-V has nothing for " .. name)
+	return BUILTINS[name] or error("lusl: SPIR-V has nothing for " .. name)
 end
 
 --- Declares what the stage shares with the outside. Returns the ids of its inputs and outputs.
----@param writer lush.SpirvWriter
+---@param writer lusl.SpirvWriter
 ---@return integer[]
 local function globals(writer)
 	local asm, module = writer.asm, writer.module
@@ -52,7 +52,7 @@ local function globals(writer)
 	return interface
 end
 
----@param writer lush.SpirvWriter
+---@param writer lusl.SpirvWriter
 ---@param main integer
 ---@param interface integer[]
 ---@return nil
@@ -76,7 +76,7 @@ end
 
 local spirv = {}
 
----@param module lush.ir.Module
+---@param module lusl.ir.Module
 ---@return string
 function spirv.write(module)
 	local asm = assembler.new()

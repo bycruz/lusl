@@ -1,11 +1,11 @@
 // Compiles WGSL on a WebGPU device in headless Chromium, and runs the compute shaders which come
-// with results to compare: node webgpu.mjs <job.json>. LUSH_PLAYWRIGHT names a directory which has
-// playwright, LUSH_CHROMIUM the browser when it is not playwright's own.
+// with results to compare: node webgpu.mjs <job.json>. LUSL_PLAYWRIGHT names a directory which has
+// playwright, LUSL_CHROMIUM the browser when it is not playwright's own.
 import fs from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 
-const { chromium } = createRequire(process.env.LUSH_PLAYWRIGHT + '/')('playwright');
+const { chromium } = createRequire(process.env.LUSL_PLAYWRIGHT + '/')('playwright');
 const job = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 
 // WebGPU is only there for a secure origin, which localhost is.
@@ -15,7 +15,7 @@ const server = http.createServer((_, response) => {
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const browser = await chromium.launch({
-	executablePath: process.env.LUSH_CHROMIUM,
+	executablePath: process.env.LUSL_CHROMIUM,
 	args: ['--no-sandbox', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan',
 		'--use-vulkan=swiftshader', '--use-angle=swiftshader'],
 });

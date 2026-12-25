@@ -1,10 +1,10 @@
 --- The texel formats every backend can write to, by their name in WebGPU.
 
----@class lush.Format
+---@class lusl.Format
 ---@field glsl string
 ---@field spirv integer
 
----@type table<string, lush.Format>
+---@type table<string, lusl.Format>
 local KNOWN = {
 	rgba8unorm = { glsl = "rgba8", spirv = 4 },
 	rgba16float = { glsl = "rgba16f", spirv = 2 },
@@ -15,9 +15,9 @@ local KNOWN = {
 local formats = {}
 
 ---@param name string?
----@return lush.Format
+---@return lusl.Format
 function formats.of(name)
-	return KNOWN[name or ""] or error("lush: no storage texture has the format " .. tostring(name), 0)
+	return KNOWN[name or ""] or error("lusl: no storage texture has the format " .. tostring(name), 0)
 end
 
 return formats

@@ -29,7 +29,7 @@ trait try typename typeof unless unsafe use virtual wgsl where with writable yie
 local RESERVED = {}
 for word in WORDS:gmatch("%S+") do RESERVED[word] = true end
 
----@class lush.Names
+---@class lusl.Names
 ---@field used table<string, boolean>
 local Names = {}
 Names.__index = Names
@@ -58,7 +58,7 @@ end
 
 local names = { escape = escape }
 
----@return lush.Names
+---@return lusl.Names
 function names.new()
 	return setmetatable({ used = {} }, Names)
 end

@@ -1,6 +1,6 @@
 --- A compute shader with every kind of binding, layout and statement, for the validators.
 
-local S = require("lush")
+local S = require("lusl")
 
 local Particle = S.struct("Particle", { pos = S.vec3, mass = S.float, velocity = S.vec3, id = S.uint })
 local Particles = S.array(Particle)

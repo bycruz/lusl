@@ -1,5 +1,5 @@
 {
-	"name": "lush",
+	"name": "lusl",
 	"description": "Shaders written in Lua: one typed source for WGSL, GLSL and SPIR-V",
 	"authors": ["David Cruz <david@bycruz.dev>"],
 	"version": "0.1.0",

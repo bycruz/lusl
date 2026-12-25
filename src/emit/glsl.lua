@@ -1,14 +1,14 @@
 --- GLSL 450 for Vulkan and GLSL 430 for OpenGL. OpenGL has no samplers of their own, so a texture
 --- and the sampler it is read with become one there.
 
-local formats = require("lush.formats")
-local names = require("lush.emit.names")
-local text = require("lush.emit.text")
-local types = require("lush.types")
+local formats = require("lusl.formats")
+local names = require("lusl.emit.names")
+local text = require("lusl.emit.text")
+local types = require("lusl.types")
 
----@class lush.Glsl: lush.Dialect
+---@class lusl.Glsl: lusl.Dialect
 ---@field isVulkan boolean
----@field structNames table<lush.ir.Type, string>
+---@field structNames table<lusl.ir.Type, string>
 ---@field isSamplerless boolean whether it reads a texture without a sampler, which is an extension
 ---@field shift table<integer, integer> what a group adds to its bindings, OpenGL having no groups
 local Glsl = { builtin = "glsl", loop = "while (true) {", finish = "return;" }
@@ -23,14 +23,14 @@ local BUILTINS = {
 ---@type table<string, string>
 local OPENGL = { vertexIndex = "gl_VertexID", instanceIndex = "gl_InstanceID" }
 
----@param held lush.ir.Type
+---@param held lusl.ir.Type
 ---@return string
 function Glsl:typeName(held)
 	if held.element and held.kind == "array" then return string.format("%s[%s]", self:typeName(held.element), held.count or "") end
 	return self.structNames[held] or held.name
 end
 
----@param held lush.ir.Type
+---@param held lusl.ir.Type
 ---@param value number|boolean
 ---@return string
 function Glsl:constant(held, value)
@@ -39,8 +39,8 @@ function Glsl:constant(held, value)
 	return string.format("%d%s", value, held.scalar == "uint" and "u" or "")
 end
 
----@param writer lush.Writer
----@param root lush.ir.Root
+---@param writer lusl.Writer
+---@param root lusl.ir.Root
 ---@return string
 function Glsl:root(writer, root)
 	local builtin = root.builtin
@@ -52,7 +52,7 @@ end
 function Glsl:element() return "" end
 
 ---@param name string
----@param held lush.ir.Type
+---@param held lusl.ir.Type
 ---@param value string?
 ---@return string
 function Glsl:variable(name, held, value)
@@ -60,7 +60,7 @@ function Glsl:variable(name, held, value)
 end
 
 ---@param name string
----@param held lush.ir.Type
+---@param held lusl.ir.Type
 ---@param value string
 ---@return string
 function Glsl:let(name, held, value) return self:variable(name, held, value) end
@@ -80,9 +80,9 @@ function Glsl:modulo(left, right) return string.format("mod(%s, %s)", left, righ
 ---@return string
 function Glsl:length(place) return place .. ".length()" end
 
----@param writer lush.Writer
----@param texture lush.Binding
----@param sampler lush.Binding?
+---@param writer lusl.Writer
+---@param texture lusl.Binding
+---@param sampler lusl.Binding?
 ---@return string
 function Glsl:sampled(writer, texture, sampler)
 	local name = writer:nameOf(texture)
@@ -94,12 +94,12 @@ function Glsl:sampled(writer, texture, sampler)
 	return string.format("sampler%s(%s, %s)", texture.type.isArrayed and "2DArray" or "2D", name, writer:nameOf(sampler))
 end
 
----@param writer lush.Writer
----@param node lush.ir.Node
+---@param writer lusl.Writer
+---@param node lusl.ir.Node
 ---@param args string[]
 ---@return string
 function Glsl:texture(writer, node, args)
-	local texture = node.texture or error("lush: a texture operation without a texture")
+	local texture = node.texture or error("lusl: a texture operation without a texture")
 	local sampled = self:sampled(writer, texture, node.sampler)
 	if node.name == "size" then
 		if texture.kind == "storageTexture" then return "imageSize(" .. sampled .. ")" end
@@ -115,8 +115,8 @@ function Glsl:texture(writer, node, args)
 	return string.format("textureLod(%s, %s, %s)", sampled, at, level)
 end
 
----@param writer lush.Writer
----@param texture lush.Binding
+---@param writer lusl.Writer
+---@param texture lusl.Binding
 ---@param at string
 ---@param value string
 ---@return string
@@ -125,7 +125,7 @@ function Glsl:write(writer, texture, at, value)
 end
 
 ---@param name string
----@param held lush.ir.Type
+---@param held lusl.ir.Type
 ---@return string
 function Glsl:parameter(name, held)
 	if held.element and held.kind == "array" then
@@ -136,13 +136,13 @@ end
 
 ---@param name string
 ---@param parameters string[]
----@param result lush.ir.Type?
+---@param result lusl.ir.Type?
 ---@return string
 function Glsl:signature(name, parameters, result)
 	return string.format("%s %s(%s)", result and self:typeName(result) or "void", name, table.concat(parameters, ", "))
 end
 
----@param binding lush.Binding
+---@param binding lusl.Binding
 ---@param more string?
 ---@return string
 function Glsl:layout(binding, more)
@@ -151,8 +151,8 @@ function Glsl:layout(binding, more)
 	return string.format("layout(%s%s) ", at, more and ", " .. more or "")
 end
 
----@param writer lush.Writer
----@param binding lush.Binding
+---@param writer lusl.Writer
+---@param binding lusl.Binding
 ---@return nil
 function Glsl:binding(writer, binding)
 	local name = writer:nameOf(binding.root or binding)
@@ -180,8 +180,8 @@ function Glsl:binding(writer, binding)
 	end
 end
 
----@param writer lush.Writer
----@param root lush.ir.Root
+---@param writer lusl.Writer
+---@param root lusl.ir.Root
 ---@param direction "in"|"out"
 ---@return nil
 local function interface(writer, root, direction)
@@ -190,8 +190,8 @@ local function interface(writer, root, direction)
 		root.type.name, writer:nameOf(root)))
 end
 
----@param dialect lush.Glsl
----@param module lush.ir.Module
+---@param dialect lusl.Glsl
+---@param module lusl.ir.Module
 ---@return string
 local function write(dialect, module)
 	local writer = text.new(dialect, module)
@@ -233,19 +233,19 @@ end
 
 local glsl = {}
 
----@param module lush.ir.Module
+---@param module lusl.ir.Module
 ---@return string
 function glsl.vulkan(module)
-	---@type lush.Glsl
+	---@type lusl.Glsl
 	local dialect = setmetatable({ isVulkan = true, structNames = {}, isSamplerless = false, shift = {} }, Glsl)
 	return write(dialect, module)
 end
 
----@param module lush.ir.Module
+---@param module lusl.ir.Module
 ---@param shift table<integer, integer>
 ---@return string
 function glsl.opengl(module, shift)
-	---@type lush.Glsl
+	---@type lusl.Glsl
 	local dialect = setmetatable({ isVulkan = false, structNames = {}, isSamplerless = false, shift = shift }, Glsl)
 	return write(dialect, module)
 end

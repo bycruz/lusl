@@ -1,18 +1,18 @@
 --- Typed values: conversions, operators, swizzles and constructors. Numbers in Lua have no type,
 --- so a constant takes the type of what it meets, and an int becomes a float where one is needed.
 
-local constant = require("lush.constant")
-local fault = require("lush.fault")
-local ir = require("lush.ir")
-local types = require("lush.types")
+local constant = require("lusl.constant")
+local fault = require("lusl.fault")
+local ir = require("lusl.ir")
+local types = require("lusl.types")
 
 --- What a value of the shader looks like while it is compiled.
----@alias lush.Operand lush.ir.Node|lush.Constant|number|boolean
+---@alias lusl.Operand lusl.ir.Node|lusl.Constant|number|boolean
 
 local ops = {}
 
 ---@param value unknown
----@return value is lush.Operand
+---@return value is lusl.Operand
 function ops.isOperand(value)
 	return type(value) == "number" or type(value) == "boolean" or ir.isNode(value) or constant.is(value)
 end
@@ -23,8 +23,8 @@ local function isWhole(value)
 	return value == math.floor(value) and math.abs(value) < 2147483648
 end
 
----@param value lush.Operand
----@return lush.ir.Type
+---@param value lusl.Operand
+---@return lusl.ir.Type
 function ops.typeOf(value)
 	if type(value) == "number" then return isWhole(value) and types.int or types.float end
 	if type(value) == "boolean" then return types.bool end
@@ -32,24 +32,24 @@ function ops.typeOf(value)
 end
 
 --- Adds a value to a block, which is where it is computed.
----@param block lush.ir.Block
----@param node lush.ir.Node
----@return lush.ir.Node
+---@param block lusl.ir.Block
+---@param node lusl.ir.Node
+---@return lusl.ir.Node
 function ops.add(block, node)
 	block[#block + 1] = node
 	return node
 end
 
----@param held lush.Constant
----@return lush.ir.Node
+---@param held lusl.Constant
+---@return lusl.ir.Node
 local function liftConstant(held)
-	---@type lush.ir.Node[]
+	---@type lusl.ir.Node[]
 	local args = {}
 	local scalar = types.sized(held.type.scalar, 1)
 	if held.type.kind == "matrix" then
 		local size = held.type.size
 		for column = 0, size - 1 do
-			---@type lush.ir.Node[]
+			---@type lusl.ir.Node[]
 			local rows = {}
 			for row = 1, size do rows[row] = ir.const(held[column * size + row] or 0, scalar) end
 			args[#args + 1] = ir.node("construct", types.sized("float", size), rows)
@@ -60,8 +60,8 @@ local function liftConstant(held)
 	return ir.node("construct", held.type, args)
 end
 
----@param value lush.Operand
----@return lush.ir.Node
+---@param value lusl.Operand
+---@return lusl.ir.Node
 function ops.lift(value)
 	if ir.isNode(value) then return value end
 	if constant.is(value) then return liftConstant(value) end
@@ -69,7 +69,7 @@ function ops.lift(value)
 end
 
 --- Whether a node is made of nothing but constants.
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@return boolean
 function ops.isConstant(node)
 	if node.op == "const" then return true end
@@ -81,10 +81,10 @@ function ops.isConstant(node)
 end
 
 --- The value as another type, where that loses nothing. Nil when it needs an explicit conversion.
----@param block lush.ir.Block
----@param value lush.Operand
----@param wanted lush.ir.Type
----@return lush.ir.Node?
+---@param block lusl.ir.Block
+---@param value lusl.Operand
+---@param wanted lusl.ir.Type
+---@return lusl.ir.Node?
 function ops.coerce(block, value, wanted)
 	if ops.typeOf(value) == wanted then return ops.lift(value) end
 	if wanted.kind ~= "scalar" then return nil end
@@ -101,30 +101,30 @@ function ops.coerce(block, value, wanted)
 	return nil
 end
 
----@param block lush.ir.Block
----@param value lush.Operand
----@param wanted lush.ir.Type
+---@param block lusl.ir.Block
+---@param value lusl.Operand
+---@param wanted lusl.ir.Type
 ---@param what string
----@return lush.ir.Node
+---@return lusl.ir.Node
 function ops.expect(block, value, wanted, what)
 	return ops.coerce(block, value, wanted)
 		or fault.raise("%s has to be %s, not %s", what, wanted.name, ops.typeOf(value).name)
 end
 
 --- An explicit conversion of the components.
----@param block lush.ir.Block
----@param node lush.ir.Node
----@param scalar lush.ir.ScalarName
----@return lush.ir.Node
+---@param block lusl.ir.Block
+---@param node lusl.ir.Node
+---@param scalar lusl.ir.ScalarName
+---@return lusl.ir.Node
 function ops.convert(block, node, scalar)
 	if node.type.scalar == scalar then return node end
 	return ops.add(block, ir.node("convert", types.sized(scalar, node.type.size), { node }))
 end
 
 --- The type both values can have, or nil. A constant 1 and a float are floats.
----@param left lush.Operand
----@param right lush.Operand
----@return lush.ir.Type?
+---@param left lusl.Operand
+---@param right lusl.Operand
+---@return lusl.ir.Type?
 function ops.join(left, right)
 	local leftType, rightType = ops.typeOf(left), ops.typeOf(right)
 	if leftType == rightType then return leftType end
@@ -134,19 +134,19 @@ function ops.join(left, right)
 end
 
 --- A vector with every component the same.
----@param block lush.ir.Block
----@param node lush.ir.Node
+---@param block lusl.ir.Block
+---@param node lusl.ir.Node
 ---@param size integer
----@return lush.ir.Node
+---@return lusl.ir.Node
 function ops.splat(block, node, size)
 	if node.type.size == size then return node end
 	return ops.add(block, ir.node("construct", types.sized(node.type.scalar, size), { node }))
 end
 
----@param block lush.ir.Block
----@param node lush.ir.Node
+---@param block lusl.ir.Block
+---@param node lusl.ir.Node
 ---@param names string
----@return lush.ir.Node
+---@return lusl.ir.Node
 function ops.swizzle(block, node, names)
 	local components = {}
 	for letter in names:gmatch(".") do
@@ -166,15 +166,15 @@ function ops.swizzle(block, node, names)
 end
 
 --- The vector with some of its components replaced.
----@param block lush.ir.Block
----@param node lush.ir.Node
+---@param block lusl.ir.Block
+---@param node lusl.ir.Node
 ---@param names string
----@param value lush.Operand
----@return lush.ir.Node
+---@param value lusl.Operand
+---@return lusl.ir.Node
 function ops.insert(block, node, names, value)
 	local target = ops.swizzle({}, node, names).type
 	local given = ops.expect(block, value, target, "`" .. names .. "`")
-	---@type lush.ir.Node[]
+	---@type lusl.ir.Node[]
 	local parts = {}
 	for index = 1, node.type.size do parts[index] = ops.swizzle(block, node, ("xyzw"):sub(index, index)) end
 	for index = 1, #names do
@@ -185,10 +185,10 @@ function ops.insert(block, node, names, value)
 end
 
 --- A constructor or a conversion: `vec4(rgb, 1)`, `vec3(0)`, `int(x)`, `mat3(a, b, c)`.
----@param block lush.ir.Block
----@param held lush.ir.Type
----@param values lush.Operand[]
----@return lush.ir.Node
+---@param block lusl.ir.Block
+---@param held lusl.ir.Type
+---@param values lusl.Operand[]
+---@return lusl.ir.Node
 function ops.construct(block, held, values)
 	if held.kind == "scalar" then
 		if #values ~= 1 then fault.raise("%s takes one value, not %d", held.name, #values) end
@@ -198,7 +198,7 @@ function ops.construct(block, held, values)
 	end
 	if held.kind ~= "vector" and held.kind ~= "matrix" then fault.raise("%s is not something to call", held.name) end
 
-	---@type lush.ir.Node[]
+	---@type lusl.ir.Node[]
 	local args = {}
 	local count = 0
 	local isVector = held.kind == "vector"
@@ -239,8 +239,8 @@ end
 local SYMBOLS = { add = "+", sub = "-", mul = "*", div = "/", mod = "%", pow = "^", lt = "<", le = "<=", eq = "==" }
 
 ---@param name string
----@param left lush.ir.Type
----@param right lush.ir.Type
+---@param left lusl.ir.Type
+---@param right lusl.ir.Type
 ---@return never
 local function mismatch(name, left, right)
 	local isMixed = left.scalar == "int" and right.scalar == "uint" or left.scalar == "uint" and right.scalar == "int"
@@ -249,11 +249,11 @@ local function mismatch(name, left, right)
 end
 
 --- Brings two operands to one component type. Vectors of different sizes do not mix.
----@param block lush.ir.Block
+---@param block lusl.ir.Block
 ---@param name string
----@param left lush.Operand
----@param right lush.Operand
----@return lush.ir.Node, lush.ir.Node
+---@param left lusl.Operand
+---@param right lusl.Operand
+---@return lusl.ir.Node, lusl.ir.Node
 local function balance(block, name, left, right)
 	local leftType, rightType = ops.typeOf(left), ops.typeOf(right)
 	local leftScalar, rightScalar = types.sized(leftType.scalar, 1), types.sized(rightType.scalar, 1)
@@ -267,9 +267,9 @@ local function balance(block, name, left, right)
 	return leftNode, rightNode
 end
 
----@param left lush.ir.Type
----@param right lush.ir.Type
----@return lush.ir.Type?
+---@param left lusl.ir.Type
+---@param right lusl.ir.Type
+---@return lusl.ir.Type?
 local function matrixProduct(left, right)
 	if left.kind == "matrix" and right.kind == "scalar" then return left end
 	if left.kind == "scalar" or left == right then return right end
@@ -277,11 +277,11 @@ local function matrixProduct(left, right)
 	return left == right.element and left or nil
 end
 
----@param block lush.ir.Block
+---@param block lusl.ir.Block
 ---@param name "add"|"sub"|"mul"|"div"|"mod"|"pow"
----@param left lush.Operand
----@param right lush.Operand
----@return lush.Operand
+---@param left lusl.Operand
+---@param right lusl.Operand
+---@return lusl.Operand
 function ops.arithmetic(block, name, left, right)
 	if type(left) == "number" and type(right) == "number" then return fold(name, left, right) end
 	-- Lua has one division, the one with a fraction.
@@ -308,15 +308,15 @@ function ops.arithmetic(block, name, left, right)
 	return ops.add(block, ir.node(op, types.sized(leftNode.type.scalar, size), { leftNode, rightNode }, name))
 end
 
----@param block lush.ir.Block
+---@param block lusl.ir.Block
 ---@param name "lt"|"le"|"eq"
----@param left lush.Operand
----@param right lush.Operand
----@return lush.ir.Node|boolean
+---@param left lusl.Operand
+---@param right lusl.Operand
+---@return lusl.ir.Node|boolean
 function ops.compare(block, name, left, right)
 	if name == "eq" and ops.typeOf(left) == types.bool and ops.typeOf(right) == types.bool then
-		if right == true then return left --[[@as lush.ir.Node|boolean]] end
-		if right == false then return ops.negate(block, left --[[@as lush.ir.Node|boolean]]) end
+		if right == true then return left --[[@as lusl.ir.Node|boolean]] end
+		if right == false then return ops.negate(block, left --[[@as lusl.ir.Node|boolean]]) end
 		return ops.add(block, ir.node("binary", types.bool, { ops.lift(left), ops.lift(right) }, name))
 	end
 	if type(left) == "number" and type(right) == "number" then
@@ -331,11 +331,11 @@ function ops.compare(block, name, left, right)
 	return ops.add(block, ir.node("binary", types.bool, { leftNode, rightNode }, name))
 end
 
----@param block lush.ir.Block
+---@param block lusl.ir.Block
 ---@param name "band"|"bor"|"bxor"|"shl"|"shr"
----@param left lush.Operand
----@param right lush.Operand
----@return lush.ir.Node
+---@param left lusl.Operand
+---@param right lusl.Operand
+---@return lusl.ir.Node
 function ops.bitwise(block, name, left, right)
 	local leftNode, rightNode = balance(block, name, left, right)
 	if leftNode.type.scalar == "float" or leftNode.type ~= rightNode.type then
@@ -344,20 +344,20 @@ function ops.bitwise(block, name, left, right)
 	return ops.add(block, ir.node("binary", leftNode.type, { leftNode, rightNode }, name))
 end
 
----@param block lush.ir.Block
----@param value lush.ir.Node|boolean
----@return lush.ir.Node|boolean
+---@param block lusl.ir.Block
+---@param value lusl.ir.Node|boolean
+---@return lusl.ir.Node|boolean
 function ops.negate(block, value)
 	if type(value) == "boolean" then return not value end
 	if value.op == "unary" and value.name == "not" then return ir.arg(value, 1) end
 	return ops.add(block, ir.node("unary", types.bool, { value }, "not"))
 end
 
----@param block lush.ir.Block
+---@param block lusl.ir.Block
 ---@param name "and"|"or"
----@param left lush.ir.Node|boolean
----@param right lush.ir.Node|boolean
----@return lush.ir.Node|boolean
+---@param left lusl.ir.Node|boolean
+---@param right lusl.ir.Node|boolean
+---@return lusl.ir.Node|boolean
 function ops.logic(block, name, left, right)
 	local isAnd = name == "and"
 	if type(left) == "boolean" then
@@ -376,14 +376,14 @@ function ops.logic(block, name, left, right)
 end
 
 --- `condition and yes or no` for two values of the same type.
----@param block lush.ir.Block
----@param condition lush.ir.Node
----@param yes lush.ir.Node
----@param no lush.ir.Node
----@return lush.ir.Node
+---@param block lusl.ir.Block
+---@param condition lusl.ir.Node
+---@param yes lusl.ir.Node
+---@param no lusl.ir.Node
+---@return lusl.ir.Node
 function ops.select(block, condition, yes, no)
 	if yes.type == types.bool then
-		---@type lush.ir.Node|boolean, lush.ir.Node|boolean
+		---@type lusl.ir.Node|boolean, lusl.ir.Node|boolean
 		local left, right = yes, no
 		if yes.op == "const" then left = yes.value == true end
 		if no.op == "const" then right = no.value == true end

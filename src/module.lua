@@ -1,36 +1,36 @@
 --- Compiles one stage: its `main` and every function that calls, each once per kind of arguments.
 
-local bytecode = require("lush.bytecode")
-local fault = require("lush.fault")
-local frame = require("lush.frame")
-local ir = require("lush.ir")
-local ops = require("lush.ops")
-local values = require("lush.values")
+local bytecode = require("lusl.bytecode")
+local fault = require("lusl.fault")
+local frame = require("lusl.frame")
+local ir = require("lusl.ir")
+local ops = require("lusl.ops")
+local values = require("lusl.values")
 
----@alias lush.Stage "vertex"|"fragment"|"compute"
+---@alias lusl.Stage "vertex"|"fragment"|"compute"
 
----@class lush.Compiled
+---@class lusl.Compiled
 ---@field callee unknown
 ---@field signature unknown[]
----@field func lush.ir.Function
+---@field func lusl.ir.Function
 ---@field isDone boolean
 
----@class lush.ModuleBuilder
----@field stage lush.Stage
----@field main lush.ir.Function
----@field functions lush.ir.Function[]
----@field constants lush.ir.Root[]
----@field constantOf table<unknown, lush.ir.Root>
+---@class lusl.ModuleBuilder
+---@field stage lusl.Stage
+---@field main lusl.ir.Function
+---@field functions lusl.ir.Function[]
+---@field constants lusl.ir.Root[]
+---@field constantOf table<unknown, lusl.ir.Root>
 ---@field names table<unknown, string> of helpers and lists, from the variables they are in
----@field compiled lush.Compiled[]
+---@field compiled lusl.Compiled[]
 ---@field regionCount integer
----@field frame lush.Frame? where it is right now, for the message of an error
+---@field frame lusl.Frame? where it is right now, for the message of an error
 ---@field at integer
 local Builder = {}
 Builder.__index = Builder
 
 ---@param name string
----@return lush.ir.Function
+---@return lusl.ir.Function
 local function newFunction(name)
 	return { name = name, parameters = {}, body = {}, hasEffect = false, hasBareReturn = false }
 end
@@ -45,8 +45,8 @@ end
 --- A list of constants every function can index.
 ---@param list table<unknown, unknown>
 ---@param name string
----@param array lush.ir.Node?
----@return lush.ir.Root
+---@param array lusl.ir.Node?
+---@return lusl.ir.Root
 function Builder:constant(list, name, array)
 	local held = self.constantOf[list]
 	if held then return held end
@@ -76,7 +76,7 @@ end
 
 ---@param callee unknown
 ---@param signature unknown[]
----@return lush.Compiled?
+---@return lusl.Compiled?
 function Builder:find(callee, signature)
 	for _, held in ipairs(self.compiled) do
 		local isSame = held.callee == callee and #held.signature == #signature
@@ -86,9 +86,9 @@ function Builder:find(callee, signature)
 	return nil
 end
 
----@param prototype lush.Prototype
----@param callee function|lush.Closure
----@param func lush.ir.Function
+---@param prototype lusl.Prototype
+---@param callee function|lusl.Closure
+---@param func lusl.ir.Function
 ---@param args unknown[]
 ---@return nil
 function Builder:compile(prototype, callee, func, args)
@@ -113,13 +113,13 @@ function Builder:compile(prototype, callee, func, args)
 	ir.countUses(func)
 end
 
----@param callee function|lush.Closure
----@param prototype lush.Prototype
+---@param callee function|lusl.Closure
+---@param prototype lusl.Prototype
 ---@param args unknown[]
----@param block lush.ir.Block
+---@param block lusl.ir.Block
 ---@return unknown
 function Builder:invoke(callee, prototype, args, block)
-	---@type unknown[], lush.ir.Node[]
+	---@type unknown[], lusl.ir.Node[]
 	local signature, nodes = {}, {}
 	for index = 1, prototype.parameterCount do
 		local arg = args[index]
@@ -152,7 +152,7 @@ end
 local module = {}
 
 --- Adds the shader and the line to a mistake.
----@param builder lush.ModuleBuilder
+---@param builder lusl.ModuleBuilder
 ---@param name string
 ---@param message string
 ---@return string
@@ -163,16 +163,16 @@ local function describe(builder, name, message)
 		local line = prototype.lines[builder.at]
 		where = prototype.source:gsub("^[@=]", "") .. ":" .. (line or "?") .. ": "
 	end
-	return string.format("%slush: %s shader of `%s`: %s", where, builder.stage, name, message)
+	return string.format("%slusl: %s shader of `%s`: %s", where, builder.stage, name, message)
 end
 
 ---@param name string
----@param stage lush.Stage
+---@param stage lusl.Stage
 ---@param main function
----@param io lush.Io
----@return lush.ModuleBuilder
+---@param io lusl.Io
+---@return lusl.ModuleBuilder
 function module.build(name, stage, main, io)
-	---@type lush.ModuleBuilder
+	---@type lusl.ModuleBuilder
 	local builder = setmetatable({
 		stage = stage, main = newFunction("main"), functions = {}, constants = {}, constantOf = {}, names = {},
 		compiled = {}, regionCount = 0, at = 1,

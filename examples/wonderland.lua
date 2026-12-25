@@ -1,10 +1,10 @@
 --- The shader wonderland draws every quad with, from its main.vert.glsl and main.frag.glsl.
 
-local S = require("lush")
+local S = require("lusl")
 
 --- What a blurred quad is sampled with: offsets in steps of the stride, and their weights, which are
 --- a gaussian of them.
----@type lush.vec3[]
+---@type lusl.vec3[]
 local TAPS = {
 	S.vec3(1, 0, 0.105), S.vec3(-1, 0, 0.105), S.vec3(0, 1, 0.105), S.vec3(0, -1, 0.105),
 	S.vec3(1, 1, 0.072), S.vec3(-1, 1, 0.072), S.vec3(1, -1, 0.072), S.vec3(-1, -1, 0.072),
@@ -87,9 +87,9 @@ return S.shader({
 
 	fragment = function(io)
 		--- One point of the picture, looked up through the picture's bands.
-		---@param uv lush.vec2
-		---@param band lush.vec4
-		---@return lush.vec4
+		---@param uv lusl.vec2
+		---@param band lusl.vec4
+		---@return lusl.vec4
 		local function fetch(uv, band)
 			if io.texIndex == 0 then return S.vec4(1.0) end
 
@@ -107,9 +107,9 @@ return S.shader({
 		end
 
 		--- The same, premultiplied, and nothing outside of the part of the picture this box is.
-		---@param uv lush.vec2
-		---@param band lush.vec4
-		---@return lush.vec4
+		---@param uv lusl.vec2
+		---@param band lusl.vec4
+		---@return lusl.vec4
 		local function tap(uv, band)
 			local rect = io.uvRect
 			if uv.x < rect.x or uv.x > rect.z or uv.y < rect.y or uv.y > rect.w then return S.vec4(0.0) end

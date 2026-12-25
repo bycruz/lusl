@@ -1,17 +1,17 @@
 --- The instructions of a function in SPIR-V.
 
-local builtins = require("lush.builtins")
-local ir = require("lush.ir")
-local ops = require("lush.ops")
-local types = require("lush.types")
+local builtins = require("lusl.builtins")
+local ir = require("lusl.ir")
+local ops = require("lusl.ops")
+local types = require("lusl.types")
 
----@class lush.SpirvWriter
----@field asm lush.Assembler
----@field module lush.ir.Module
+---@class lusl.SpirvWriter
+---@field asm lusl.Assembler
+---@field module lusl.ir.Module
 ---@field library integer the id of GLSL.std.450
----@field ids table<lush.ir.Node, integer>
----@field variables table<lush.ir.Root|lush.Binding|lush.ir.Node, integer>
----@field functions table<lush.ir.Function, integer>
+---@field ids table<lusl.ir.Node, integer>
+---@field variables table<lusl.ir.Root|lusl.Binding|lusl.ir.Node, integer>
+---@field functions table<lusl.ir.Function, integer>
 ---@field body integer[] the instructions of the function being written
 ---@field isOpen boolean whether the current block has no end yet
 ---@field breakTo integer
@@ -39,22 +39,22 @@ local CONVERSIONS = {
 ---@param name string
 ---@return integer
 local function numberOf(numbers, name)
-	return numbers[name] or error("lush: SPIR-V has nothing for " .. name)
+	return numbers[name] or error("lusl: SPIR-V has nothing for " .. name)
 end
 
 --- Which one of three is for a component type.
 ---@param numbers integer[]
----@param scalar lush.ir.ScalarName
+---@param scalar lusl.ir.ScalarName
 ---@return integer
 local function pick(numbers, scalar)
-	return numbers[scalar == "float" and 1 or scalar == "uint" and 2 or 3] or error("lush: SPIR-V has nothing for " .. scalar)
+	return numbers[scalar == "float" and 1 or scalar == "uint" and 2 or 3] or error("lusl: SPIR-V has nothing for " .. scalar)
 end
 
 ---@param name string
----@param scalar lush.ir.ScalarName
+---@param scalar lusl.ir.ScalarName
 ---@return integer
 local function binaryOf(name, scalar)
-	return pick(BINARY[name] or error("lush: SPIR-V has no operator " .. name), scalar)
+	return pick(BINARY[name] or error("lusl: SPIR-V has no operator " .. name), scalar)
 end
 
 --- An instruction with a result.
@@ -94,24 +94,24 @@ function Writer:jump(to)
 	self.isOpen = false
 end
 
----@param root lush.ir.Root
----@return lush.LayoutRule?
+---@param root lusl.ir.Root
+---@return lusl.LayoutRule?
 local function ruleOf(root)
 	return root.kind == "uniform" and "std140" or root.kind == "storage" and "std430" or nil
 end
 
----@type table<lush.ir.RootKind, lush.StorageClass>
+---@type table<lusl.ir.RootKind, lusl.StorageClass>
 local CLASSES = {
 	variable = "Function", uniform = "Uniform", storage = "Uniform", input = "Input", output = "Output", constant = "Private",
 }
 
----@param held lush.ir.Root|lush.Binding|lush.ir.Node
+---@param held lusl.ir.Root|lusl.Binding|lusl.ir.Node
 ---@return integer
 function Writer:variableOf(held)
-	return self.variables[held] or error("lush: a variable is used before it is declared")
+	return self.variables[held] or error("lusl: a variable is used before it is declared")
 end
 
----@param place lush.ir.Place
+---@param place lusl.ir.Place
 ---@return integer
 function Writer:pointer(place)
 	local root = place.root
@@ -138,17 +138,17 @@ function Writer:pointer(place)
 	return self:resultOf(65, self.asm:pointer(CLASSES[root.kind], pointee), { variable, unpack(steps) })
 end
 
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@return integer
 function Writer:value(node)
 	local held = self.ids[node]
 	if held then return held end
 	if ops.isConstant(node) then return self.asm:constant(node) end
-	error("lush: a value is used before it is computed: " .. node.op)
+	error("lusl: a value is used before it is computed: " .. node.op)
 end
 
 --- A number as wide as the vector it meets.
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@param size integer
 ---@return integer
 function Writer:widened(node, size)
@@ -159,7 +159,7 @@ function Writer:widened(node, size)
 	return self:resultOf(80, self.asm:type(types.sized(node.type.scalar, size)), parts)
 end
 
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@param held integer
 ---@return integer
 function Writer:binary(node, held)
@@ -180,7 +180,7 @@ function Writer:binary(node, held)
 	return self:result(binaryOf(name, scalar), held, self:widened(left, size), self:widened(right, size))
 end
 
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@param held integer
 ---@return integer
 function Writer:builtin(node, held)
@@ -199,17 +199,17 @@ function Writer:builtin(node, held)
 	return self:resultOf(12, held, { self.library, number, unpack(args) })
 end
 
----@param binding lush.Binding
+---@param binding lusl.Binding
 ---@return integer
 function Writer:resource(binding)
 	return self:result(61, self.asm:type(binding.type), self:variableOf(binding))
 end
 
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@param held integer
 ---@return integer
 function Writer:texture(node, held)
-	local texture = node.texture or error("lush: a texture operation without a texture")
+	local texture = node.texture or error("lusl: a texture operation without a texture")
 	local isArrayed = texture.type.isArrayed
 	local image = self:resource(texture)
 	if node.name == "size" then
@@ -227,7 +227,7 @@ function Writer:texture(node, held)
 		at = self:result(80, self.asm:type(wide), at, self:value(ir.arg(node, 2)))
 	end
 	if node.name == "fetch" then return self:result(95, held, image, at, 2, self:value(ir.arg(node, #args))) end
-	local sampler = self:resource(node.sampler or error("lush: a texture is read without a sampler"))
+	local sampler = self:resource(node.sampler or error("lusl: a texture is read without a sampler"))
 	local kind = self.asm:declare(27, {}, { self.asm:type(texture.type) })
 	local sampled = self:result(86, kind, image, sampler)
 	if node.name == "sample" then return self:result(87, held, sampled, at) end
@@ -244,7 +244,7 @@ function Writer:needs(capability)
 	self.asm:put(words, 17, capability)
 end
 
----@param node lush.ir.Node
+---@param node lusl.ir.Node
 ---@return integer
 function Writer:compute(node)
 	local op, args = node.op, node.args
@@ -283,7 +283,7 @@ function Writer:compute(node)
 	for index, arg in ipairs(args) do parts[index] = self:value(arg) end
 	if op == "invoke" and node.callee then
 		local result = node.callee.returnType and held or self.asm:declare(19, {}, {})
-		local callee = self.functions[node.callee] or error("lush: a function is called before it is written")
+		local callee = self.functions[node.callee] or error("lusl: a function is called before it is written")
 		return self:resultOf(57, result, { callee, unpack(parts) })
 	end
 	if #parts == 1 and node.type.kind == "vector" then
@@ -292,8 +292,8 @@ function Writer:compute(node)
 	return self:resultOf(80, held, parts)
 end
 
----@param node lush.ir.Node
----@param wanted lush.ir.Type
+---@param node lusl.ir.Node
+---@param wanted lusl.ir.Type
 ---@param held integer
 ---@return integer
 function Writer:convert(node, wanted, held)
@@ -306,7 +306,7 @@ function Writer:convert(node, wanted, held)
 	return self:result(numberOf(CONVERSIONS, from .. ">" .. wanted.scalar), held, value)
 end
 
----@param place lush.ir.Place
+---@param place lusl.ir.Place
 ---@return integer
 function Writer:length(place)
 	local fields = place.root.type.fields
@@ -314,7 +314,7 @@ function Writer:length(place)
 	return self:result(124, self.asm:type(types.int), count)
 end
 
----@param block lush.ir.Block
+---@param block lusl.ir.Block
 ---@return nil
 function Writer:block(block)
 	for _, item in ipairs(block) do
@@ -327,13 +327,13 @@ function Writer:block(block)
 	end
 end
 
----@param item lush.ir.Statement
+---@param item lusl.ir.Statement
 ---@return nil
 function Writer:branch(item)
 	local asm = self.asm
 	local yes, no, after = asm:id(), asm:id(), asm:id()
 	local hasElse = #item.otherwise > 0
-	local condition = self:value(item.condition or error("lush: an `if` without a condition"))
+	local condition = self:value(item.condition or error("lusl: an `if` without a condition"))
 	asm:put(self.body, 247, after, 0)
 	asm:put(self.body, 250, condition, yes, hasElse and no or after)
 	self:label(yes)
@@ -353,7 +353,7 @@ function Writer:branch(item)
 	end
 end
 
----@param item lush.ir.Statement
+---@param item lusl.ir.Statement
 ---@return nil
 function Writer:loop(item)
 	local asm = self.asm
@@ -393,7 +393,7 @@ function Writer:loop(item)
 	self:label(after)
 end
 
----@param item lush.ir.Statement
+---@param item lusl.ir.Statement
 ---@return nil
 function Writer:statement(item)
 	local asm, op = self.asm, item.statement
@@ -422,12 +422,12 @@ function Writer:statement(item)
 end
 
 --- Declares the variables of a function, which have to be at its start.
----@param block lush.ir.Block
+---@param block lusl.ir.Block
 ---@param words integer[]
 ---@return nil
 function Writer:locals(block, words)
-	---@param key lush.ir.Root|lush.ir.Node
-	---@param held lush.ir.Type
+	---@param key lusl.ir.Root|lusl.ir.Node
+	---@param held lusl.ir.Type
 	---@return nil
 	local function declare(key, held)
 		local made = self.asm:id()
@@ -444,7 +444,7 @@ function Writer:locals(block, words)
 	end
 end
 
----@param func lush.ir.Function
+---@param func lusl.ir.Function
 ---@param id integer
 ---@return nil
 function Writer:func(func, id)
@@ -471,11 +471,11 @@ end
 
 local instructions = { CLASSES = CLASSES }
 
----@param asm lush.Assembler
----@param module lush.ir.Module
----@return lush.SpirvWriter
+---@param asm lusl.Assembler
+---@param module lusl.ir.Module
+---@return lusl.SpirvWriter
 function instructions.new(asm, module)
-	---@type lush.SpirvWriter
+	---@type lusl.SpirvWriter
 	local writer = {
 		asm = asm, module = module, library = asm:id(), ids = {}, variables = {}, functions = {}, body = {}, isOpen = false,
 		breakTo = 0, continueTo = 0,

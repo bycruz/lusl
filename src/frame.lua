@@ -1,41 +1,41 @@
 --- Compiles the control flow of one function. Registers become values; where two paths meet with
 --- different values in a register, or a loop changes one, the register becomes a variable.
 
-local bytecode = require("lush.bytecode")
-local fault = require("lush.fault")
-local flow = require("lush.flow")
-local ir = require("lush.ir")
-local ops = require("lush.ops")
-local step = require("lush.step")
-local types = require("lush.types")
-local values = require("lush.values")
+local bytecode = require("lusl.bytecode")
+local fault = require("lusl.fault")
+local flow = require("lusl.flow")
+local ir = require("lusl.ir")
+local ops = require("lusl.ops")
+local step = require("lusl.step")
+local types = require("lusl.types")
+local values = require("lusl.values")
 
 --- The registers on one path.
----@class lush.State
+---@class lusl.State
 ---@field region integer
 ---@field [integer] unknown
 
----@class lush.LoopVariable
+---@class lusl.LoopVariable
 ---@field register integer
----@field root lush.ir.Root?
+---@field root lusl.ir.Root?
 ---@field loaded unknown what the register held at the start of the body
 
----@class lush.LoopFrame
----@field loop lush.Loop
----@field variables lush.LoopVariable[]
----@field types table<integer, lush.ir.Type> what the variables turned out to be
+---@class lusl.LoopFrame
+---@field loop lusl.Loop
+---@field variables lusl.LoopVariable[]
+---@field types table<integer, lusl.ir.Type> what the variables turned out to be
 ---@field isStale boolean whether a variable got a type the body was not compiled with
 ---@field hasBreak boolean
 
----@class lush.Frame
----@field module lush.ModuleBuilder
----@field prototype lush.Prototype
----@field flow lush.Flow
----@field func lush.ir.Function
+---@class lusl.Frame
+---@field module lusl.ModuleBuilder
+---@field prototype lusl.Prototype
+---@field flow lusl.Flow
+---@field func lusl.ir.Function
 ---@field callee function? the Lua function, for its upvalues
----@field closure lush.Closure? or the closure
----@field state lush.State the registers right now
----@field loop lush.LoopFrame?
+---@field closure lusl.Closure? or the closure
+---@field state lusl.State the registers right now
+---@field loop lusl.LoopFrame?
 ---@field isStale boolean whether the return type changed on the way
 local Frame = {}
 Frame.__index = Frame
@@ -43,19 +43,19 @@ Frame.__index = Frame
 --- A branch with no more to compute than this has both sides computed, without a jump.
 local CHEAP = 4
 
----@param state lush.State
+---@param state lusl.State
 ---@param region integer
----@return lush.State
+---@return lusl.State
 local function copy(state, region)
-	local made = { region = region } --[[@as lush.State]]
+	local made = { region = region } --[[@as lusl.State]]
 	for register, held in pairs(state) do
 		if type(register) == "number" then made[register] = held end
 	end
 	return made
 end
 
----@param state lush.State
----@param from lush.State
+---@param state lusl.State
+---@param from lusl.State
 ---@return nil
 local function adopt(state, from)
 	for register in pairs(copy(state, 0)) do
@@ -66,14 +66,14 @@ local function adopt(state, from)
 	end
 end
 
----@param block lush.ir.Block
----@param from lush.ir.Block
+---@param block lusl.ir.Block
+---@param from lusl.ir.Block
 ---@return nil
 local function append(block, from)
 	for index = 1, #from do block[#block + 1] = from[index] end
 end
 
----@param block lush.ir.Block
+---@param block lusl.ir.Block
 ---@return boolean
 local function isPure(block)
 	for _, item in ipairs(block) do
@@ -89,13 +89,13 @@ function Frame:nameOf(register, at)
 	return bytecode.localName(self.prototype, register, at) or "value"
 end
 
----@param block lush.ir.Block
+---@param block lusl.ir.Block
 ---@param name string
----@param held lush.ir.Type
----@param value lush.ir.Node?
----@return lush.ir.Root
+---@param held lusl.ir.Type
+---@param value lusl.ir.Node?
+---@return lusl.ir.Root
 function Frame:variable(block, name, held, value)
-	---@type lush.ir.Root
+	---@type lusl.ir.Root
 	local root = { kind = "variable", name = name, type = held, isWritable = true }
 	local statement = ir.statement("variable")
 	statement.root, statement.value = root, value
@@ -103,9 +103,9 @@ function Frame:variable(block, name, held, value)
 	return root
 end
 
----@param block lush.ir.Block
----@param root lush.ir.Root
----@param value lush.ir.Node
+---@param block lusl.ir.Block
+---@param root lusl.ir.Root
+---@param value lusl.ir.Node
 ---@return nil
 local function store(block, root, value)
 	local statement = ir.statement("store")
@@ -114,9 +114,9 @@ local function store(block, root, value)
 end
 
 --- Saves what the body changed for the next round, or for what comes after the loop.
----@param loopFrame lush.LoopFrame
----@param state lush.State
----@param block lush.ir.Block
+---@param loopFrame lusl.LoopFrame
+---@param state lusl.State
+---@param block lusl.ir.Block
 ---@return nil
 local function saveVariables(loopFrame, state, block)
 	for _, variable in ipairs(loopFrame.variables) do
@@ -142,8 +142,8 @@ end
 
 --- Whether going to a block leaves this path: with a `break`, a `continue` or because the path is done.
 ---@param to integer
----@param state lush.State
----@param block lush.ir.Block
+---@param state lusl.State
+---@param block lusl.ir.Block
 ---@return boolean
 function Frame:leaves(to, state, block)
 	local loopFrame = self.loop
@@ -169,8 +169,8 @@ end
 --- Compiles from a block until another one. Returns whether the path gets there.
 ---@param from integer
 ---@param stop integer?
----@param state lush.State
----@param block lush.ir.Block
+---@param state lusl.State
+---@param block lusl.ir.Block
 ---@param isEntry boolean? whether `from` is the header of the loop this is the body of
 ---@return boolean
 function Frame:run(from, stop, state, block, isEntry)
@@ -190,7 +190,7 @@ function Frame:run(from, stop, state, block, isEntry)
 			else
 				if not step.run(self, held, held.last, state, block) then return false end
 				if held.kind == "for" then
-					local counted = self.flow.counted[held.jump] or error("lush: a `for` without an end")
+					local counted = self.flow.counted[held.jump] or error("lusl: a `for` without an end")
 					at = self:repeats(counted, held, state, block)
 				else
 					at = held.kind == "goto" and held.jump or held.fall
@@ -203,10 +203,10 @@ end
 
 --- Evaluates a chain of conditions. The second one runs up front when that has no effect, and only
 --- after the first one when it has.
----@param chain lush.Chain
----@param state lush.State
----@param block lush.ir.Block
----@return lush.ir.Node|boolean
+---@param chain lusl.Chain
+---@param state lusl.State
+---@param block lusl.ir.Block
+---@return lusl.ir.Node|boolean
 function Frame:test(chain, state, block)
 	local left, right = chain.left, chain.right
 	if not left or not right then return step.condition(self, self.flow:block(chain.block), state, block) end
@@ -220,7 +220,7 @@ function Frame:test(chain, state, block)
 
 	local region = self.module:region()
 	local after = copy(state, region)
-	---@type lush.ir.Block
+	---@type lusl.ir.Block
 	local inner = {}
 	local second = self:test(right, after, inner)
 	if isPure(inner) then
@@ -245,8 +245,8 @@ end
 
 ---@param start integer
 ---@param stop integer?
----@param state lush.State
----@param block lush.ir.Block
+---@param state lusl.State
+---@param block lusl.ir.Block
 ---@return integer? next
 function Frame:branch(start, stop, state, block)
 	local chain = self.flow:chain(start)
@@ -282,22 +282,22 @@ function Frame:branch(start, stop, state, block)
 	return (isYesThere or isNoThere) and merge or nil
 end
 
----@class lush.Path
----@field state lush.State
----@field block lush.ir.Block
+---@class lusl.Path
+---@field state lusl.State
+---@field block lusl.ir.Block
 
 --- Brings two paths together: `a and b or c` for small ones, `if` and variables for the others.
----@param condition lush.ir.Node
----@param yes lush.Path
----@param no lush.Path
+---@param condition lusl.ir.Node
+---@param yes lusl.Path
+---@param no lusl.Path
 ---@param after integer[] the blocks which can come next
----@param state lush.State
----@param block lush.ir.Block
+---@param state lusl.State
+---@param block lusl.ir.Block
 ---@return nil
 function Frame:join(condition, yes, no, after, state, block)
 	if condition.op == "unary" and condition.name == "not" then condition, yes, no = ir.arg(condition, 1), no, yes end
 	local isSmall = #yes.block + #no.block <= CHEAP and isPure(yes.block) and isPure(no.block)
-	---@type { register: integer, type: lush.ir.Type, yes: lush.Operand?, no: lush.Operand? }[]
+	---@type { register: integer, type: lusl.ir.Type, yes: lusl.Operand?, no: lusl.Operand? }[]
 	local changed = {}
 	for register in pairs(self.flow:liveIn(after)) do
 		local left, right = yes.state[register], no.state[register]
@@ -308,7 +308,7 @@ function Frame:join(condition, yes, no, after, state, block)
 			if isLeft and isRight then
 				held = ops.join(left, right)
 			elseif (isLeft and right == nil) or (isRight and left == nil) then
-				if isLeft then held = ops.typeOf(left) else held = ops.typeOf(right --[[@as lush.Operand]]) end
+				if isLeft then held = ops.typeOf(left) else held = ops.typeOf(right --[[@as lusl.Operand]]) end
 				isSmall = false
 			end
 			if held then
@@ -330,13 +330,13 @@ function Frame:join(condition, yes, no, after, state, block)
 		append(block, no.block)
 		for _, change in ipairs(changed) do
 			state[change.register] = ops.select(block, condition,
-				ops.expect(block, change.yes --[[@as lush.Operand]], change.type, "a value"),
-				ops.expect(block, change.no --[[@as lush.Operand]], change.type, "a value"))
+				ops.expect(block, change.yes --[[@as lusl.Operand]], change.type, "a value"),
+				ops.expect(block, change.no --[[@as lusl.Operand]], change.type, "a value"))
 		end
 		return
 	end
 
-	---@type table<integer, lush.ir.Root>
+	---@type table<integer, lusl.ir.Root>
 	local roots = {}
 	for _, change in ipairs(changed) do
 		local root = self:variable(block, self:nameOf(change.register, after[1] or 1), change.type)
@@ -353,22 +353,22 @@ end
 
 --- Compiles a loop. A variable's type can turn out wider than its first value, `local sum = 0` and
 --- then a float, so the body is compiled again until the types hold.
----@param loop lush.Loop
----@param counter lush.Block? the block that starts a `for`
----@param state lush.State
----@param block lush.ir.Block
+---@param loop lusl.Loop
+---@param counter lusl.Block? the block that starts a `for`
+---@param state lusl.State
+---@param block lusl.ir.Block
 ---@return integer? next the block after the loop, if anything gets there
 function Frame:repeats(loop, counter, state, block)
 	local outer = self.loop
 	local registers = self.flow:changedBy(loop, counter)
 	-- A `for` can go past its body without running it.
 	local isRead = self.flow:liveIn(counter and { loop.header, loop.exit } or { loop.header })
-	---@type table<integer, lush.ir.Type>
+	---@type table<integer, lusl.ir.Type>
 	local known = {}
 	while true do
-		---@type lush.LoopFrame
+		---@type lusl.LoopFrame
 		local loopFrame = { loop = loop, variables = {}, types = known, isStale = false, hasBreak = false }
-		---@type lush.ir.Block, lush.ir.Block
+		---@type lusl.ir.Block, lusl.ir.Block
 		local before, body = {}, {}
 		local inside = copy(state, self.module:region())
 		for _, register in ipairs(registers) do
@@ -398,15 +398,15 @@ function Frame:repeats(loop, counter, state, block)
 	end
 end
 
----@param loopFrame lush.LoopFrame
+---@param loopFrame lusl.LoopFrame
 ---@param register integer
----@param inside lush.State
----@param before lush.ir.Block
----@param body lush.ir.Block
+---@param inside lusl.State
+---@param before lusl.ir.Block
+---@param body lusl.ir.Block
 ---@return nil
 function Frame:loopVariable(loopFrame, register, inside, before, body)
 	local held = inside[register]
-	---@type lush.LoopVariable
+	---@type lusl.LoopVariable
 	local variable = { register = register, loaded = held }
 	local wanted = loopFrame.types[register]
 	if not wanted and ops.isOperand(held) then wanted = ops.typeOf(held) end
@@ -423,13 +423,13 @@ end
 
 local frame = {}
 
----@param module lush.ModuleBuilder
----@param prototype lush.Prototype
----@param func lush.ir.Function
----@param callee function|lush.Closure
----@return lush.Frame
+---@param module lusl.ModuleBuilder
+---@param prototype lusl.Prototype
+---@param func lusl.ir.Function
+---@param callee function|lusl.Closure
+---@return lusl.Frame
 function frame.new(module, prototype, func, callee)
-	---@type lush.Frame
+	---@type lusl.Frame
 	local made = {
 		module = module,
 		prototype = prototype,
@@ -437,7 +437,7 @@ function frame.new(module, prototype, func, callee)
 		func = func,
 		callee = type(callee) == "function" and callee or nil,
 		closure = values.isClosure(callee) and callee or nil,
-		state = { region = 0 } --[[@as lush.State]],
+		state = { region = 0 } --[[@as lusl.State]],
 		isStale = false,
 	}
 	return setmetatable(made, Frame)

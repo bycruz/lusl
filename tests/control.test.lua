@@ -1,4 +1,4 @@
---- Runs the same Lua functions on the CPU, by LuaJIT, and on the GPU, by lush.
+--- Runs the same Lua functions on the CPU, by LuaJIT, and on the GPU, by lusl.
 
 local test = require("lde-test")
 local gpu = require("tests.fixtures.gpu")

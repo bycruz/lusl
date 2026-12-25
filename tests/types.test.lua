@@ -1,5 +1,5 @@
---- What the checker finds in `tests/fixtures/mistakes.lua`, in a package that depends on lush.
---- `lye.json` leaves the file out of the check of lush itself.
+--- What the checker finds in `tests/fixtures/mistakes.lua`, in a package that depends on lusl.
+--- `lye.json` leaves the file out of the check of lusl itself.
 
 local lye = require("lye")
 local test = require("lde-test")
@@ -19,7 +19,7 @@ test.it("lye finds every mistake, and nothing else", function()
 	local directory = tools.write("lye.json", '{ "strict": true }'):match("^(.*)/")
 	tools.write("lde.json", '{ "name": "app", "version": "0.1.0" }')
 	local path = tools.write("mistakes.lua", tools.read(PATH))
-	os.execute(string.format("mkdir -p '%s/target' && ln -sfn \"$PWD/src\" '%s/target/lush'", directory, directory))
+	os.execute(string.format("mkdir -p '%s/target' && ln -sfn \"$PWD/src\" '%s/target/lusl'", directory, directory))
 	local reporter = lye.report.collect() -- Of its severities, 1 is an error.
 	lye.check.file(path, reporter)
 	---@type table<integer, string>

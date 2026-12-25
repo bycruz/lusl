@@ -17,38 +17,38 @@ for name in NAMES:gmatch("%S+") do OPCODES[#OPCODES + 1] = name end
 
 local FLAG_BIG_ENDIAN, FLAG_STRIPPED, FLAG_TWO_SLOT_FRAMES = 1, 2, 8
 
----@class lush.Instruction
+---@class lusl.Instruction
 ---@field op string
 ---@field a integer
 ---@field b integer
 ---@field c integer
 ---@field d integer
 
----@class lush.Local
+---@class lusl.Local
 ---@field name string
 ---@field slot integer
 ---@field first integer the first instruction it is live at
 ---@field last integer the first instruction it is not
 
 --- What a table literal starts as, for TDUP.
----@class lush.Template
+---@class lusl.Template
 ---@field [unknown] unknown
 
----@class lush.Prototype
+---@class lusl.Prototype
 ---@field source string
 ---@field parameterCount integer
 ---@field frameSize integer
 ---@field argumentBase integer how far the first argument is from the called function
----@field code lush.Instruction[]
+---@field code lusl.Instruction[]
 ---@field objects table<integer, unknown> strings, table templates and prototypes, by operand
 ---@field numbers table<integer, number>
 ---@field upvalues integer[]
 ---@field lines integer[]
----@field locals lush.Local[]
+---@field locals lusl.Local[]
 local Prototype = {}
 Prototype.__index = Prototype
 
----@class lush.Reader
+---@class lusl.Reader
 ---@field text string
 ---@field at integer
 local Reader = {}
@@ -56,7 +56,7 @@ Reader.__index = Reader
 
 ---@return integer
 function Reader:byte()
-	local value = self.text:byte(self.at) or error("lush: the bytecode ends early")
+	local value = self.text:byte(self.at) or error("lusl: the bytecode ends early")
 	self.at = self.at + 1
 	return value
 end
@@ -93,7 +93,7 @@ end
 
 ---@return string
 function Reader:cstring()
-	local stop = self.text:find("\0", self.at, true) or error("lush: the bytecode ends early")
+	local stop = self.text:find("\0", self.at, true) or error("lusl: the bytecode ends early")
 	local text = self.text:sub(self.at, stop - 1)
 	self.at = stop + 1
 	return text
@@ -131,9 +131,9 @@ function Reader:tableValue()
 	return self:take(tag - 5)
 end
 
----@return lush.Template
+---@return lusl.Template
 function Reader:template()
-	---@type lush.Template
+	---@type lusl.Template
 	local template = {}
 	local arrayCount, hashCount = self:varint(), self:varint()
 	for index = 0, arrayCount - 1 do template[index] = self:tableValue() end
@@ -155,7 +155,7 @@ function Reader:number()
 	return toSigned(value)
 end
 
----@param prototype lush.Prototype
+---@param prototype lusl.Prototype
 ---@param lineCount number
 ---@param firstLine number
 ---@param upvalueCount integer
@@ -186,8 +186,8 @@ end
 
 ---@param source string
 ---@param flags integer
----@param children lush.Prototype[] the prototypes read so far that no other one has taken
----@return lush.Prototype
+---@param children lusl.Prototype[] the prototypes read so far that no other one has taken
+---@return lusl.Prototype
 function Reader:prototype(source, flags, children)
 	self:byte()
 	local parameterCount, frameSize, upvalueCount = self:byte(), self:byte(), self:byte()
@@ -198,7 +198,7 @@ function Reader:prototype(source, flags, children)
 		if debugSize > 0 then firstLine, lineCount = self:varint(), self:varint() end
 	end
 
-	---@type lush.Prototype
+	---@type lusl.Prototype
 	local prototype = setmetatable({
 		source = source,
 		parameterCount = parameterCount,
@@ -233,49 +233,49 @@ function Reader:prototype(source, flags, children)
 	return prototype
 end
 
----@type table<function, lush.Prototype>
+---@type table<function, lusl.Prototype>
 local cache = setmetatable({}, { __mode = "k" })
 
 ---@param target function
----@return lush.Prototype
+---@return lusl.Prototype
 function bytecode.read(target)
 	local held = cache[target]
 	if held then return held end
 
-	---@type lush.Reader
+	---@type lusl.Reader
 	local reader = setmetatable({ text = string.dump(target), at = 1 }, Reader)
-	if reader:take(4) ~= "\27LJ\2" then error("lush: this Lua VM has another bytecode than LuaJIT 2.1") end
+	if reader:take(4) ~= "\27LJ\2" then error("lusl: this Lua VM has another bytecode than LuaJIT 2.1") end
 	local flags = reader:varint()
-	if flags % 2 == FLAG_BIG_ENDIAN then error("lush: big-endian bytecode is not supported") end
+	if flags % 2 == FLAG_BIG_ENDIAN then error("lusl: big-endian bytecode is not supported") end
 	local source = "?"
 	if flags % (2 * FLAG_STRIPPED) < FLAG_STRIPPED then source = reader:take(reader:varint()) end
 
-	---@type lush.Prototype[]
+	---@type lusl.Prototype[]
 	local prototypes = {}
 	while reader:varint() > 0 do
 		local prototype = reader:prototype(source, flags, prototypes)
 		prototypes[#prototypes + 1] = prototype
 	end
-	held = prototypes[1] or error("lush: the bytecode has no function")
+	held = prototypes[1] or error("lusl: the bytecode has no function")
 	cache[target] = held
 	return held
 end
 
 ---@param value unknown
----@return value is lush.Prototype
+---@return value is lusl.Prototype
 function bytecode.isPrototype(value)
 	return type(value) == "table" and getmetatable(value) == Prototype
 end
 
----@param prototype lush.Prototype
+---@param prototype lusl.Prototype
 ---@param at integer
----@return lush.Instruction
+---@return lusl.Instruction
 function bytecode.at(prototype, at)
-	return prototype.code[at] or error("lush: there is no instruction " .. at)
+	return prototype.code[at] or error("lusl: there is no instruction " .. at)
 end
 
 --- The local variable a register holds just before an instruction, if the bytecode has names.
----@param prototype lush.Prototype
+---@param prototype lusl.Prototype
 ---@param slot integer
 ---@param at integer
 ---@return string?

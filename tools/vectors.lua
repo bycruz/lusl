@@ -29,13 +29,13 @@ end
 
 for _, family in ipairs(FAMILIES) do
 	for size = 2, 4 do
-		local name = string.format("lush.%svec%d", family.prefix, size)
+		local name = string.format("lusl.%svec%d", family.prefix, size)
 		put("---@class %s", name)
 		-- Without this a vec4 would do as a vec3: it has every field of one.
 		put('---@field private kind "%svec%d"', family.prefix, size)
 		for _, letters in ipairs({ "xyzw", "rgba" }) do
 			for length = 1, 4 do
-				local held = length == 1 and family.scalar or string.format("lush.%svec%d", family.prefix, length)
+				local held = length == 1 and family.scalar or string.format("lusl.%svec%d", family.prefix, length)
 				eachName(letters:sub(1, size), length, function(field) put("---@field %s %s", field, held) end)
 			end
 		end
@@ -52,9 +52,9 @@ for _, family in ipairs(FAMILIES) do
 end
 
 for size = 3, 4 do
-	put("---@class lush.mat%d", size)
+	put("---@class lusl.mat%d", size)
 	put('---@field private kind "mat%d"', size)
-	put("---@operator mul(lush.vec%d): lush.vec%d", size, size)
+	put("---@operator mul(lusl.vec%d): lusl.vec%d", size, size)
 	put("")
 end
 
@@ -70,7 +70,7 @@ local function eachSplit(size, prefix, scalar, visit, before, at)
 	before, at = before or "", at or 1
 	if at > size then return visit(before) end
 	for length = 1, math.min(size - at + 1, size - 1) do
-		local held = length == 1 and scalar or string.format("lush.%svec%d", prefix, length)
+		local held = length == 1 and scalar or string.format("lusl.%svec%d", prefix, length)
 		local parameter = string.format("%s: %s", ("xyzw"):sub(at, at + length - 1), held)
 		eachSplit(size, prefix, scalar, visit, before .. (before == "" and "" or ", ") .. parameter, at + length)
 	end
@@ -79,29 +79,29 @@ end
 for _, family in ipairs(FAMILIES) do
 	for size = 2, 4 do
 		local name = string.format("%svec%d", family.prefix, size)
-		local parts = { string.format("(fun(value: %s): lush.%s)", family.scalar, name) }
+		local parts = { string.format("(fun(value: %s): lusl.%s)", family.scalar, name) }
 		eachSplit(size, family.prefix, family.scalar, function(parameters)
-			parts[#parts + 1] = string.format("(fun(%s): lush.%s)", parameters, name)
+			parts[#parts + 1] = string.format("(fun(%s): lusl.%s)", parameters, name)
 		end)
 		for _, other in ipairs(FAMILIES) do
 			if other ~= family then
-				parts[#parts + 1] = string.format("(fun(from: lush.%svec%d): lush.%s)", other.prefix, size, name)
+				parts[#parts + 1] = string.format("(fun(from: lusl.%svec%d): lusl.%s)", other.prefix, size, name)
 			end
 		end
-		put("---@alias lush.make.%s lush.Type<lush.%s, ffi.array<number>> & %s", name, name, table.concat(parts, " & "))
+		put("---@alias lusl.make.%s lusl.Type<lusl.%s, ffi.array<number>> & %s", name, name, table.concat(parts, " & "))
 	end
 end
-put("---@alias lush.make.float lush.Type<number, number> & (fun(value: number|boolean): number)")
-put("---@alias lush.make.int lush.Type<integer, number> & (fun(value: number|boolean): integer)")
-put("---@alias lush.make.uint lush.Type<integer, number> & (fun(value: number|boolean): integer)")
-put("---@alias lush.make.mat3 lush.Type<lush.mat3, ffi.array<ffi.array<number>>> & (fun(x: lush.vec3, y: lush.vec3, z: lush.vec3): lush.mat3)")
-put("---@alias lush.make.mat4 lush.Type<lush.mat4, ffi.array<number>> & "
-	.. "(fun(x: lush.vec4, y: lush.vec4, z: lush.vec4, w: lush.vec4): lush.mat4)")
+put("---@alias lusl.make.float lusl.Type<number, number> & (fun(value: number|boolean): number)")
+put("---@alias lusl.make.int lusl.Type<integer, number> & (fun(value: number|boolean): integer)")
+put("---@alias lusl.make.uint lusl.Type<integer, number> & (fun(value: number|boolean): integer)")
+put("---@alias lusl.make.mat3 lusl.Type<lusl.mat3, ffi.array<ffi.array<number>>> & (fun(x: lusl.vec3, y: lusl.vec3, z: lusl.vec3): lusl.mat3)")
+put("---@alias lusl.make.mat4 lusl.Type<lusl.mat4, ffi.array<number>> & "
+	.. "(fun(x: lusl.vec4, y: lusl.vec4, z: lusl.vec4, w: lusl.vec4): lusl.mat4)")
 put("")
 
-local FLOATS = { "number", "lush.vec2", "lush.vec3", "lush.vec4" }
-local NUMBERS = { "number", "lush.vec2", "lush.vec3", "lush.vec4", "lush.ivec2", "lush.ivec3", "lush.ivec4" }
-local VECTORS = { "lush.vec2", "lush.vec3", "lush.vec4" }
+local FLOATS = { "number", "lusl.vec2", "lusl.vec3", "lusl.vec4" }
+local NUMBERS = { "number", "lusl.vec2", "lusl.vec3", "lusl.vec4", "lusl.ivec2", "lusl.ivec3", "lusl.ivec4" }
+local VECTORS = { "lusl.vec2", "lusl.vec3", "lusl.vec4" }
 
 --- `T` is the vector, `S` the vector or one number for all of its components.
 ---@param name string
@@ -120,7 +120,7 @@ local function overloads(name, parameters, result, sizes, about)
 	put("---@field %s %s%s", name, table.concat(parts, " & "), about and " " .. about or "")
 end
 
-put("---@class lush.Functions")
+put("---@class lusl.Functions")
 overloads("abs", "x: T", "T", NUMBERS)
 overloads("sign", "x: T", "T", NUMBERS)
 overloads("min", "a: T, b: S", "T", NUMBERS)
@@ -140,24 +140,24 @@ overloads("distance", "a: T, b: T", "number", VECTORS)
 overloads("dot", "a: T, b: T", "number", VECTORS)
 overloads("normalize", "x: T", "T", VECTORS)
 overloads("reflect", "direction: T, normal: T", "T", VECTORS)
-overloads("cross", "a: T, b: T", "T", { "lush.vec3" })
-overloads("transpose", "matrix: T", "T", { "lush.mat3", "lush.mat4" })
-overloads("determinant", "matrix: T", "number", { "lush.mat3", "lush.mat4" })
-put("---@field mul (fun(a: lush.mat4, b: lush.mat4): lush.mat4) & (fun(a: lush.mat3, b: lush.mat3): lush.mat3) & "
-	.. "(fun(a: lush.vec4, b: lush.mat4): lush.vec4) & (fun(a: lush.vec3, b: lush.mat3): lush.vec3) "
+overloads("cross", "a: T, b: T", "T", { "lusl.vec3" })
+overloads("transpose", "matrix: T", "T", { "lusl.mat3", "lusl.mat4" })
+overloads("determinant", "matrix: T", "number", { "lusl.mat3", "lusl.mat4" })
+put("---@field mul (fun(a: lusl.mat4, b: lusl.mat4): lusl.mat4) & (fun(a: lusl.mat3, b: lusl.mat3): lusl.mat3) & "
+	.. "(fun(a: lusl.vec4, b: lusl.mat4): lusl.vec4) & (fun(a: lusl.vec3, b: lusl.mat3): lusl.vec3) "
 	.. "The products `*` has no type for.")
 put("---@field arrayLength fun(array: ffi.array<unknown>): integer How long an array in a buffer is.")
-put("---@field column (fun(matrix: lush.mat3, index: integer): lush.vec3) & "
-	.. "(fun(matrix: lush.mat4, index: integer): lush.vec4) A column by a constant index, from 0.")
+put("---@field column (fun(matrix: lusl.mat3, index: integer): lusl.vec3) & "
+	.. "(fun(matrix: lusl.mat4, index: integer): lusl.vec4) A column by a constant index, from 0.")
 overloads("select", "condition: boolean, yes: T, no: T", "T", NUMBERS)
-put("---@field sample (fun(texture: lush.texture2D, sampler: lush.sampler, uv: lush.vec2): lush.vec4) & "
-	.. "(fun(texture: lush.texture2DArray, sampler: lush.sampler, uv: lush.vec2, layer: number): lush.vec4)")
-put("---@field sampleLevel (fun(texture: lush.texture2D, sampler: lush.sampler, uv: lush.vec2, level: number): lush.vec4) & "
-	.. "(fun(texture: lush.texture2DArray, sampler: lush.sampler, uv: lush.vec2, layer: number, level: number): lush.vec4)")
-put("---@field fetch (fun(texture: lush.texture2D, texel: lush.ivec2, level: integer): lush.vec4) & "
-	.. "(fun(texture: lush.texture2DArray, texel: lush.ivec2, layer: integer, level: integer): lush.vec4)")
-put("---@field textureSize fun(texture: lush.texture2D|lush.texture2DArray|lush.storageTexture2D): lush.ivec2")
-put("---@field write fun(texture: lush.storageTexture2D, texel: lush.ivec2, colour: lush.vec4)")
+put("---@field sample (fun(texture: lusl.texture2D, sampler: lusl.sampler, uv: lusl.vec2): lusl.vec4) & "
+	.. "(fun(texture: lusl.texture2DArray, sampler: lusl.sampler, uv: lusl.vec2, layer: number): lusl.vec4)")
+put("---@field sampleLevel (fun(texture: lusl.texture2D, sampler: lusl.sampler, uv: lusl.vec2, level: number): lusl.vec4) & "
+	.. "(fun(texture: lusl.texture2DArray, sampler: lusl.sampler, uv: lusl.vec2, layer: number, level: number): lusl.vec4)")
+put("---@field fetch (fun(texture: lusl.texture2D, texel: lusl.ivec2, level: integer): lusl.vec4) & "
+	.. "(fun(texture: lusl.texture2DArray, texel: lusl.ivec2, layer: integer, level: integer): lusl.vec4)")
+put("---@field textureSize fun(texture: lusl.texture2D|lusl.texture2DArray|lusl.storageTexture2D): lusl.ivec2")
+put("---@field write fun(texture: lusl.storageTexture2D, texel: lusl.ivec2, colour: lusl.vec4)")
 put("---@field discard fun() Throws the pixel away.")
 
 local file = assert(io.open("src/vectors.lua", "w"))

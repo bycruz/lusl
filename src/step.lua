@@ -1,14 +1,14 @@
 --- Runs single instructions on values that are not there yet.
 
-local builtins = require("lush.builtins")
-local bytecode = require("lush.bytecode")
-local constant = require("lush.constant")
-local fault = require("lush.fault")
-local ir = require("lush.ir")
-local member = require("lush.member")
-local ops = require("lush.ops")
-local types = require("lush.types")
-local values = require("lush.values")
+local builtins = require("lusl.builtins")
+local bytecode = require("lusl.bytecode")
+local constant = require("lusl.constant")
+local fault = require("lusl.fault")
+local ir = require("lusl.ir")
+local member = require("lusl.member")
+local ops = require("lusl.ops")
+local types = require("lusl.types")
+local values = require("lusl.values")
 
 local step = {}
 
@@ -30,22 +30,22 @@ local REFUSED = {
 	KCDATA = "a shader cannot use a cdata literal",
 }
 
----@param instruction lush.Instruction
+---@param instruction lusl.Instruction
 ---@return number
 local function short(instruction)
 	return instruction.d >= 0x8000 and instruction.d - 0x10000 or instruction.d
 end
 
----@param prototype lush.Prototype
+---@param prototype lusl.Prototype
 ---@param index integer
 ---@return number
 local function number(prototype, index)
-	return prototype.numbers[index] or error("lush: the bytecode has no number " .. index)
+	return prototype.numbers[index] or error("lusl: the bytecode has no number " .. index)
 end
 
----@param state lush.State
+---@param state lusl.State
 ---@param register integer
----@return lush.Operand
+---@return lusl.Operand
 local function operand(state, register)
 	local held = state[register]
 	if ops.isOperand(held) then return held end
@@ -54,9 +54,9 @@ local function operand(state, register)
 end
 
 --- A value as a condition. In Lua only nil and false are false.
----@param state lush.State
+---@param state lusl.State
 ---@param register integer
----@return lush.ir.Node|boolean
+---@return lusl.ir.Node|boolean
 local function truth(state, register)
 	local held = state[register]
 	if held == nil or held == values.NIL or held == false then return false end
@@ -65,7 +65,7 @@ local function truth(state, register)
 	return true
 end
 
----@param frame lush.Frame
+---@param frame lusl.Frame
 ---@param index integer
 ---@return unknown
 local function upvalue(frame, index)
@@ -92,17 +92,17 @@ local function upvalue(frame, index)
 	return held
 end
 
----@param frame lush.Frame
+---@param frame lusl.Frame
 ---@return table<string, unknown>
 local function environment(frame)
 	while frame.closure do frame = frame.closure.frame end
 	return getfenv(frame.callee)
 end
 
----@param frame lush.Frame
----@param instruction lush.Instruction
----@param state lush.State
----@param block lush.ir.Block
+---@param frame lusl.Frame
+---@param instruction lusl.Instruction
+---@param state lusl.State
+---@param block lusl.ir.Block
 ---@param count integer
 ---@return unknown result
 ---@return boolean isEnd whether nothing comes after it
@@ -116,7 +116,7 @@ local function call(frame, instruction, state, block, count)
 		args[index] = held == nil and values.NIL or held
 	end
 	if types.isType(callee) then
-		---@type lush.Operand[]
+		---@type lusl.Operand[]
 		local parts = {}
 		for index = 1, count do
 			local arg = args[index]
@@ -144,9 +144,9 @@ local function call(frame, instruction, state, block, count)
 	return frame.module:invoke(callee, bytecode.read(callee), args, block), false
 end
 
----@param frame lush.Frame
+---@param frame lusl.Frame
 ---@param held unknown
----@param block lush.ir.Block
+---@param block lusl.ir.Block
 ---@return nil
 local function returns(frame, held, block)
 	local statement = ir.statement("return")
@@ -172,10 +172,10 @@ local function returns(frame, held, block)
 	block[#block + 1] = statement
 end
 
----@param frame lush.Frame
+---@param frame lusl.Frame
 ---@param at integer
----@param state lush.State
----@param block lush.ir.Block
+---@param state lusl.State
+---@param block lusl.ir.Block
 ---@param start integer the first instruction of the block it is in
 ---@return boolean isEnd
 local function execute(frame, at, state, block, start)
@@ -222,13 +222,13 @@ local function execute(frame, at, state, block, start)
 		if ir.isNode(held) and held.place then held = values.fetch(block, held.place) end
 		state[a] = held
 	elseif op == "FNEW" then
-		state[a] = values.closure(prototype.objects[d] --[[@as lush.Prototype]], frame,
+		state[a] = values.closure(prototype.objects[d] --[[@as lusl.Prototype]], frame,
 			bytecode.localName(prototype, a, at + 1) or "helper")
 	elseif op == "TNEW" then
 		state[a] = values.record({}, state.region)
 	elseif op == "TDUP" then
 		local fields = {}
-		for key, held in pairs(prototype.objects[d] --[[@as lush.Template]]) do fields[key] = held end
+		for key, held in pairs(prototype.objects[d] --[[@as lusl.Template]]) do fields[key] = held end
 		state[a] = values.record(fields, state.region)
 	elseif op == "GGET" then
 		local held = environment(frame)[prototype.objects[d] --[[@as string]]]
@@ -277,11 +277,11 @@ local function execute(frame, at, state, block, start)
 end
 
 --- Runs the instructions of a block up to one. Returns whether the path goes on.
----@param frame lush.Frame
----@param held lush.Block
+---@param frame lusl.Frame
+---@param held lusl.Block
 ---@param last integer
----@param state lush.State
----@param block lush.ir.Block
+---@param state lusl.State
+---@param block lusl.ir.Block
 ---@return boolean
 function step.run(frame, held, last, state, block)
 	for at = held.first, last do
@@ -291,11 +291,11 @@ function step.run(frame, held, last, state, block)
 end
 
 --- Runs a block that ends in a branch. The result says whether it jumps.
----@param frame lush.Frame
----@param held lush.Block
----@param state lush.State
----@param block lush.ir.Block
----@return lush.ir.Node|boolean
+---@param frame lusl.Frame
+---@param held lusl.Block
+---@param state lusl.State
+---@param block lusl.ir.Block
+---@return lusl.ir.Node|boolean
 function step.condition(frame, held, state, block)
 	if not step.run(frame, held, held.last - 2, state, block) then return true end
 	local at = held.last - 1
@@ -322,7 +322,7 @@ function step.condition(frame, held, state, block)
 		right = LITERALS[d]
 	end
 	local left = state[a]
-	---@type lush.ir.Node|boolean
+	---@type lusl.ir.Node|boolean
 	local isEqual
 	if ops.isOperand(left) and ops.isOperand(right) and not constant.is(left) and not constant.is(right) then
 		isEqual = ops.compare(block, "eq", left, right)
@@ -334,9 +334,9 @@ function step.condition(frame, held, state, block)
 end
 
 --- `a and b` and `a or b` as values copy their first side when they jump.
----@param frame lush.Frame
----@param held lush.Block
----@param state lush.State
+---@param frame lusl.Frame
+---@param held lusl.Block
+---@param state lusl.State
 ---@return nil
 function step.takeJump(frame, held, state)
 	local instruction = bytecode.at(frame.prototype, held.last - 1)
@@ -344,12 +344,12 @@ function step.takeJump(frame, held, state)
 end
 
 --- The head of a `for`. Its index is an int when it starts and steps by whole numbers.
----@param frame lush.Frame
----@param held lush.Block
----@param state lush.State
----@param inside lush.State
----@param block lush.ir.Block
----@return lush.ir.Statement
+---@param frame lusl.Frame
+---@param held lusl.Block
+---@param state lusl.State
+---@param inside lusl.State
+---@param block lusl.ir.Block
+---@return lusl.ir.Statement
 function step.counted(frame, held, state, inside, block)
 	frame.module.at = held.last
 	local a = bytecode.at(frame.prototype, held.last).a
