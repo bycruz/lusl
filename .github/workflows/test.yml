@@ -24,11 +24,5 @@ jobs:
       - name: Install shader tools and a Vulkan driver
         run: sudo apt-get update && sudo apt-get install -y glslc spirv-tools mesa-vulkan-drivers libvulkan1
 
-      # One test looks at what lye finds in a program with mistakes. Without lye it is skipped.
-      - name: Install lye
-        run: |
-          lde install lye
-          echo "$HOME/.lde/tools" >> "$GITHUB_PATH"
-
       - name: Run tests
         run: lde test

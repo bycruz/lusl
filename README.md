@@ -80,5 +80,5 @@ local Draw = S.struct("Draw", { count = S.uint, first = S.uint, base = S.int }, 
 A prototype. `examples/wonderland.lua` is the shader of wonderland, and draws the same pixels as the original.
 [docs/design.md](docs/design.md) has the reasons and what is missing.
 
-`lde test` needs `glslc`, the SPIRV-Tools library and a Vulkan device. The tests of WGSL and of the types are skipped
-without a browser (`LUSH_PLAYWRIGHT`, see `tests/wgsl.test.lua`) and without `lye`.
+`lde test` needs `glslc`, SPIRV-Tools and a Vulkan device. The test of WGSL is skipped without a browser
+(`LUSH_PLAYWRIGHT`, see `tests/wgsl.test.lua`).

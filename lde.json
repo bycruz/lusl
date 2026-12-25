@@ -5,6 +5,7 @@
 	"version": "0.1.0",
 	"devDependencies": {
 		"lde-test": { "git": "https://github.com/lde-org/lde" },
-		"hood-vk": { "git": "https://github.com/bycruz/hood" }
+		"hood-vk": { "git": "https://github.com/bycruz/hood" },
+		"lye": { "version": "^0.2.2" }
 	}
 }
