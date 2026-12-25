@@ -1,0 +1,34 @@
+name: Test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup lde
+        uses: lde-org/setup-lde@master
+        with:
+          version: nightly
+
+      # The tests compile and validate the shaders, and run them on a software Vulkan driver.
+      - name: Install shader tools and a Vulkan driver
+        run: sudo apt-get update && sudo apt-get install -y glslc spirv-tools mesa-vulkan-drivers libvulkan1
+
+      # One test looks at what lye finds in a program with mistakes. Without lye it is skipped.
+      - name: Install lye
+        run: |
+          lde install lye
+          echo "$HOME/.lde/tools" >> "$GITHUB_PATH"
+
+      - name: Run tests
+        run: lde test

@@ -61,7 +61,7 @@ test.it("the order is the same in every process", function()
 	---@type string?
 	local first
 	for _ = 1, 5 do
-		local pipe = assert(io.popen("luajit -e '" .. script .. "' 2>&1"))
+		local pipe = assert(io.popen("lde -e '" .. script .. "' 2>&1"))
 		local listed = assert(pipe:read("*a"))
 		pipe:close()
 		test.includes(listed, "field")

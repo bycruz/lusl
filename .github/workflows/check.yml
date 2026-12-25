@@ -1,0 +1,28 @@
+name: Check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup lde
+        uses: lde-org/setup-lde@master
+        with:
+          version: nightly
+
+      # lye reads the types of the dependencies from target/.
+      - name: Install dependencies
+        run: lde install
+
+      - name: Check types
+        run: ldx lye check

@@ -57,11 +57,20 @@ function tools.glslc(source, stage, isOpenGl)
 	return tools.read(path .. ".spv")
 end
 
+-- Some distributions package the library of SPIRV-Tools, and others only its programs.
+local hasLibrary, library = pcall(ffi.load, "SPIRV-Tools-shared") ---@cast library ffi.namespace*
+
 --- What is wrong with a SPIR-V module by the validator of SPIRV-Tools, for Vulkan 1.0.
 ---@param binary string
 ---@return string? problem
 function tools.validate(binary)
-	local library = ffi.load("SPIRV-Tools-shared")
+	if not hasLibrary then
+		local path = tools.write("module.spv", binary)
+		local pipe = assert(io.popen(string.format("spirv-val --target-env vulkan1.0 '%s' 2>&1 || echo 'spirv-val failed'", path)))
+		local output = pipe:read("*a") or ""
+		pipe:close()
+		return output ~= "" and output or nil
+	end
 	local count = #binary / 4
 	local words = ffi.new("uint32_t[?]", count)
 	ffi.copy(words, binary, #binary)
