@@ -23,7 +23,7 @@ Writer.__index = Writer
 ---@type table<string, integer[]>
 local BINARY = {
 	add = { 129, 128, 128 }, sub = { 131, 130, 130 }, mul = { 133, 132, 132 }, div = { 136, 134, 135 },
-	mod = { 141, 137, 139 }, lt = { 184, 176, 177 }, le = { 188, 178, 179 }, eq = { 180, 170, 170 },
+	mod = { 141 }, rem = { 0, 137, 138 }, lt = { 184, 176, 177 }, le = { 188, 178, 179 }, eq = { 180, 170, 170 },
 	band = { 0, 199, 199 }, bor = { 0, 197, 197 }, bxor = { 0, 198, 198 }, shl = { 0, 196, 196 }, shr = { 0, 194, 195 },
 }
 ---@type table<string, integer>
@@ -373,7 +373,7 @@ function Writer:loop(item)
 	if index then
 		local now = self:result(61, held, variable)
 		self.ids[index] = now
-		local opcode = binaryOf("le", index.type.scalar)
+		local opcode = binaryOf(item.isBelow and "lt" or "le", index.type.scalar)
 		local isGoing = item.step > 0 and self:result(opcode, asm:type(types.bool), now, last)
 			or self:result(opcode, asm:type(types.bool), last, now)
 		asm:put(self.body, 250, isGoing, body, after)

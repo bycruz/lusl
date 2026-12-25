@@ -57,6 +57,10 @@ return S.shader({
 		S.write(io.image, texel, S.vec4(colour.rgb, list[texel.y % 3 + 1] or 0))
 
 		io.raw[index] = (io.raw[index] & 255) | (particle.id << 8) ~ 3
+		local cell = S.floor(S.vec2(io.globalId.xy) / 8) + S.floor(S.vec2(io.globalId.xy) / 3) + S.vec2((texel - 5) % 3 + texel % 4 + texel % S.ivec2(3, 5))
+		io.raw[index] = S.uint(cell.x + cell.y) + S.uint(bit.band(index + 3, 6)) + S.uint(S.floor(particle.id / 3)) + particle.id % 3
+		local bent = S.mul(io.params.basis, io.params.basis) + io.params.basis * 0.5 - io.params.basis
+		io.alive.items[index].mass = S.length(bent * velocity) ^ 0.5
 		local isOdd = index % 2 == 1
 		if isOdd and S.sampleLevel(io.picture, io.pictureSampler, S.vec2(0.5), 0).a > 0.5 or particle.mass > 4 then
 			io.raw[0] = 1

@@ -76,6 +76,17 @@ test.it("conditions that are known at compile time leave no trace", function()
 	test.falsy(source:find("if (", 1, true))
 end)
 
+test.it("arithmetic is what someone would write by hand", function()
+	local source = glslOf(function(io)
+		local row, rest = S.floor(io.count / 8), io.count % 8
+		io.color = S.vec4(row, rest, io.uv.x ^ 0.5, io.uv.y ^ 3)
+	end)
+	test.includes(source, "count >> 3")
+	test.includes(source, "count & 7")
+	test.includes(source, "sqrt(uv.x)")
+	test.falsy(source:find("pow(", 1, true))
+end)
+
 test.it("components of a local vector can be written", function()
 	local source = glslOf(function(io)
 		local held = io.tint

@@ -33,12 +33,28 @@ lj, also in WebAssembly.
    variables hold (`local sum = 0`, and then a float).
 4. A helper function is compiled once for each combination of argument types, and stays a function.
 5. `ir.lua` is a tree of blocks with values that are assigned once. `emit/` writes it as text or as SPIR-V.
+6. Before that, `memory.lua` keeps elements of writable buffers in variables, see below.
 
-SPIR-V is written directly. It was the smaller part: about 900 lines. It has no optimiser, which drivers have anyway. glslc is
+SPIR-V is written directly. It was the smaller part: about 900 lines. Drivers optimise it. glslc is
 only used by the tests. The version is 1.0, so that every Vulkan driver takes it.
 
 WGSL turns `derivative_uniformity` off when it samples, because GLSL and SPIR-V allow what it forbids. Inputs and outputs
 are private variables there, so that helpers reach them.
+
+## Speed
+
+A shader should be as fast as one written by hand. Eleven pairs were compiled by the drivers of AMD and NVIDIA, and the
+machine code compared: what drivers optimise themselves is not worth doing here. What they cannot do is:
+
+- **Memory.** `local p = io.particles[i]` is the element and no copy, so `p.speed` was read and written again at every use. A
+  driver cannot merge that. `memory.lua` loads each field once, all fields of an element together, and writes it once, where
+  the block is left. It only does so if no other access to that buffer can be the same memory, and it never writes where the
+  shader would not have: another invocation may own the element. A particle system took 1.29 ms before and 0.53 ms after,
+  as by hand. This counts on two bindings never being the same buffer, as Vulkan and WebGPU do.
+- **Whole numbers.** `a % 8` is `a & 7`, and `math.floor(a / 8)` is `a >> 3`. Where neither side can be negative, `%` is one
+  instruction. Elsewhere it is made of a division, because the instruction for it is wrong for negative numbers in the driver
+  of NVIDIA (`-3 % 5` was 3).
+- **Powers.** `x ^ 5` is three products, `x ^ 0.5` a square root.
 
 ## Types
 
@@ -89,7 +105,7 @@ layout = device:createBindGroupLayout(shader:layout())
 
 - Atomics, workgroup variables and barriers; `mat2`, matrix inverse, boolean vectors; cube, 3D, depth and integer
   textures; more formats of storage textures; specialisation constants; interpolation other than smooth and flat.
-- `a % b` for ints takes three operations in text, and there is no integer division.
+- Whole numbers are only divided as such by a constant, and where they may be negative only by a power of two.
 - Helpers return one value, not a table, and take no part of a buffer.
 - A long chain where one side samples or reads a buffer can write a block twice.
 - OpenGL output is only compiled by glslc, never drawn. `instanceIndex` does not count the first instance there.

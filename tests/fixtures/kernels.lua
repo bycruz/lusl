@@ -238,4 +238,41 @@ add("an assignment between two conditions", function(a, b, c)
 	return a + b * 10 + c * 100
 end)
 
+add("whole numbers divided and with a rest", function(a, b, c)
+	local sum = 0
+	for index = -9, 9 do
+		local from = index + math.floor(b)
+		sum = sum * 0.5 + from % 8 + from % 3 * 10 + math.floor(from / 4) + math.floor(from / 3) * 2
+	end
+	for index = 0, 9 do sum = sum * 0.5 + index % 3 + math.floor(index / 3) + math.floor((index * 2 + 1) / 4) end
+	return sum + a + c
+end)
+
+add("rests of whole numbers by any sign", function(a, b, c)
+	local sum = 0
+	for left = -7, 7 do
+		for right = -4, 4 do
+			if right ~= 0 then sum = sum * 0.75 + left % right end
+		end
+		sum = sum + left % -3 + left % 5
+	end
+	return sum + a + b * c
+end)
+
+add("loops that end before a number", function(a, b, c)
+	local sum = 0
+	for last = 0, 5 do
+		for index = 0, last - 1 do sum = sum * 0.5 + index * c + 1 end
+		for index = last - 1, 0, -1 do sum = sum * 0.75 + index % 3 end
+		for index = -3, last - 2 do sum = sum * 0.5 + b + index % 5 end
+	end
+	return sum + a
+end)
+
+add("powers with a constant exponent", function(a, b, c)
+	local base = math.abs(a) * 0.25 + 0.5
+	local sum = base ^ 1 + base ^ 3 + base ^ 4 * 2 + base ^ 5 * 3 + base ^ 6 + base ^ 8 + base ^ 2.5
+	return sum + base ^ 0.5 + base ^ -0.5 * 2 + base ^ -1 + base ^ -2 + base ^ -1.5 + math.pow(base, 3) + a ^ 3 + b * c
+end)
+
 return kernels

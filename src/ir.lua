@@ -58,6 +58,7 @@
 ---@field uses integer how many live values and statements read it
 ---@field depth integer how many loops it is in
 ---@field isSettled boolean whether the variable it loads does not change any more
+---@field isNatural boolean? whether a loop's index is never negative
 ---@field isKept boolean whether a loop reads it which it is not in
 local Node = { isNode = true }
 Node.__index = Node
@@ -77,6 +78,7 @@ Node.__index = Node
 ---@field from lusl.ir.Node?
 ---@field to lusl.ir.Node?
 ---@field step number
+---@field isBelow boolean? whether a "for" stops before `to`, and not after it
 ---@field texture lusl.Binding? of "write"
 ---@field at lusl.ir.Node?
 

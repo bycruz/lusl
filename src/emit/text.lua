@@ -42,7 +42,7 @@ Writer.__index = Writer
 local ATOM, UNARY, TERM, SUM, COMPARE, LOGIC, BITS = 9, 8, 6, 5, 3, 1, 0
 ---@type table<string, { symbol: string, level: integer }>
 local OPERATORS = {
-	mul = { symbol = "*", level = TERM }, div = { symbol = "/", level = TERM }, add = { symbol = "+", level = SUM }, sub = { symbol = "-", level = SUM }, lt = { symbol = "<", level = COMPARE },
+	mul = { symbol = "*", level = TERM }, rem = { symbol = "%", level = TERM }, div = { symbol = "/", level = TERM }, add = { symbol = "+", level = SUM }, sub = { symbol = "-", level = SUM }, lt = { symbol = "<", level = COMPARE },
 	le = { symbol = "<=", level = COMPARE }, eq = { symbol = "==", level = COMPARE }, ["and"] = { symbol = "&&", level = LOGIC }, ["or"] = { symbol = "||", level = LOGIC },
 	band = { symbol = "&", level = BITS }, bor = { symbol = "|", level = BITS }, bxor = { symbol = "^", level = BITS }, shl = { symbol = "<<", level = BITS }, shr = { symbol = ">>", level = BITS },
 }
@@ -79,14 +79,14 @@ function Writer:place(place)
 end
 
 --- An operand of an operator. Shader languages want more parentheses than precedence asks for: WGSL
---- refuses `a && b || c` and `a << b + c`.
+--- refuses `a && b || c`, `a << b + c` and `a + b & c`.
 ---@param node lusl.ir.Node
 ---@param outer integer
 ---@param isRight boolean
 ---@return string
 function Writer:operand(node, outer, isRight)
 	local text, level = self:term(node)
-	local isLoose = level == LOGIC or level == BITS or level < outer or (level == outer and (isRight or level ~= SUM and level ~= TERM))
+	local isLoose = outer == BITS and level < UNARY or level == LOGIC or level == BITS or level < outer or (level == outer and (isRight or level ~= SUM and level ~= TERM))
 	return level ~= ATOM and isLoose and "(" .. text .. ")" or text
 end
 
@@ -96,12 +96,7 @@ end
 function Writer:binary(node)
 	local left, right = ir.arg(node, 1), ir.arg(node, 2)
 	if node.name == "mod" then
-		if node.type.scalar == "uint" then
-			return self:operand(left, TERM, false) .. " % " .. self:operand(right, TERM, true), TERM
-		end
-		local first, second = self:atom(left), self:atom(right)
-		if node.type.scalar == "int" then return string.format("((%s %% %s) + %s) %% %s", first, second, second, second), TERM end
-		return self.dialect:modulo(first, second), ATOM
+		return self.dialect:modulo(self:atom(left), self:atom(right)), ATOM
 	end
 	local operator = OPERATORS[node.name] or error("lusl: there is no operator " .. node.name)
 	local symbol, level = operator.symbol, operator.level
@@ -294,7 +289,7 @@ function Writer:statement(item)
 		local name = self.names:take(item.index.label or "index")
 		self.named[item.index] = name
 		self:line(string.format("for (%s %s %s %s; %s += %s) {", dialect:variable(name, item.index.type, from), name,
-			item.step > 0 and "<=" or ">=", to, name, dialect:constant(item.index.type, item.step)))
+			item.isBelow and "<" or item.step > 0 and "<=" or ">=", to, name, dialect:constant(item.index.type, item.step)))
 		self:block(item.body)
 		self:line("}")
 	elseif op == "loop" then

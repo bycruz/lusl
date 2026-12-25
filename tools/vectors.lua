@@ -55,6 +55,9 @@ for size = 3, 4 do
 	put("---@class lusl.mat%d", size)
 	put('---@field private kind "mat%d"', size)
 	put("---@operator mul(lusl.vec%d): lusl.vec%d", size, size)
+	put("---@operator mul(number): lusl.mat%d", size)
+	put("---@operator add(lusl.mat%d): lusl.mat%d", size, size)
+	put("---@operator sub(lusl.mat%d): lusl.mat%d", size, size)
 	put("")
 end
 

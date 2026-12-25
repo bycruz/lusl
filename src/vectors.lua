@@ -3019,10 +3019,16 @@
 ---@class lusl.mat3
 ---@field private kind "mat3"
 ---@operator mul(lusl.vec3): lusl.vec3
+---@operator mul(number): lusl.mat3
+---@operator add(lusl.mat3): lusl.mat3
+---@operator sub(lusl.mat3): lusl.mat3
 
 ---@class lusl.mat4
 ---@field private kind "mat4"
 ---@operator mul(lusl.vec4): lusl.vec4
+---@operator mul(number): lusl.mat4
+---@operator add(lusl.mat4): lusl.mat4
+---@operator sub(lusl.mat4): lusl.mat4
 
 ---@alias lusl.make.vec2 lusl.Type<lusl.vec2, ffi.array<number>> & (fun(value: number): lusl.vec2) & (fun(x: number, y: number): lusl.vec2) & (fun(from: lusl.ivec2): lusl.vec2) & (fun(from: lusl.uvec2): lusl.vec2)
 ---@alias lusl.make.vec3 lusl.Type<lusl.vec3, ffi.array<number>> & (fun(value: number): lusl.vec3) & (fun(x: number, y: number, z: number): lusl.vec3) & (fun(x: number, yz: lusl.vec2): lusl.vec3) & (fun(xy: lusl.vec2, z: number): lusl.vec3) & (fun(from: lusl.ivec3): lusl.vec3) & (fun(from: lusl.uvec3): lusl.vec3)

@@ -4,6 +4,7 @@ local bytecode = require("lusl.bytecode")
 local fault = require("lusl.fault")
 local frame = require("lusl.frame")
 local ir = require("lusl.ir")
+local memory = require("lusl.memory")
 local ops = require("lusl.ops")
 local values = require("lusl.values")
 
@@ -187,6 +188,11 @@ function module.build(name, stage, main, io)
 		builder:compile(bytecode.read(main), main, builder.main, { io })
 	end, explain)
 	if not isOk then error(tostring(problem), 0) end
+	---@type lusl.ir.Function[]
+	local functions = {}
+	for index, func in ipairs(builder.functions) do functions[index] = func end
+	functions[#functions + 1] = builder.main
+	memory.keep(functions)
 	return builder
 end
 

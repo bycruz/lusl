@@ -199,6 +199,23 @@ handlers.sample, handlers.sampleLevel = sampling("sample"), sampling("sampleLeve
 
 ---@param site lusl.CallSite
 ---@param args unknown[]
+---@return unknown
+function handlers.floor(site, args)
+	return #args == 1 and ops.quotient(site.block, args[1] --[[@as lusl.Operand]]) or call("floor", site, args)
+end
+
+---@param site lusl.CallSite
+---@param args unknown[]
+---@return unknown
+function handlers.pow(site, args)
+	if #args == 2 and type(args[2]) == "number" and ir.isNode(args[1]) then
+		return ops.arithmetic(site.block, "pow", args[1], args[2])
+	end
+	return call("pow", site, args)
+end
+
+---@param site lusl.CallSite
+---@param args unknown[]
 ---@return lusl.Operand
 function handlers.mul(site, args)
 	return ops.arithmetic(site.block, "mul", operand("mul", 1, args[1]), operand("mul", 2, args[2]))
@@ -227,9 +244,7 @@ function handlers.column(site, args)
 	if matrix.type.kind ~= "matrix" or type(index) ~= "number" or index < 0 or index >= size or index % 1 ~= 0 then
 		fault.raise("column takes a matrix and a constant index from 0 to its size")
 	end
-	local node = ir.node("column", types.sized("float", size), { matrix })
-	node.components = { index + 1 }
-	return ops.add(site.block, node)
+	return ops.column(site.block, matrix, index + 1)
 end
 
 --- `fetch(texture, texel [, layer], level)`: one texel, without a sampler.

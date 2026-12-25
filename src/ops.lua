@@ -118,6 +118,10 @@ end
 ---@return lusl.ir.Node
 function ops.convert(block, node, scalar)
 	if node.type.scalar == scalar then return node end
+	-- A whole number which became a float on the way is still there.
+	if node.op == "convert" and node.type.scalar == "float" and ir.arg(node, 1).type.scalar == scalar and scalar ~= "bool" then
+		return ir.arg(node, 1)
+	end
 	return ops.add(block, ir.node("convert", types.sized(scalar, node.type.size), { node }))
 end
 
@@ -141,6 +145,17 @@ end
 function ops.splat(block, node, size)
 	if node.type.size == size then return node end
 	return ops.add(block, ir.node("construct", types.sized(node.type.scalar, size), { node }))
+end
+
+---@param block lusl.ir.Block
+---@param matrix lusl.ir.Node
+---@param index integer from 1
+---@return lusl.ir.Node
+function ops.column(block, matrix, index)
+	if matrix.op == "construct" then return ir.arg(matrix, index) end
+	local node = ir.node("column", types.sized("float", matrix.type.size), { matrix })
+	node.components = { index }
+	return ops.add(block, node)
 end
 
 ---@param block lusl.ir.Block
@@ -223,6 +238,140 @@ function ops.construct(block, held, values)
 	return ops.add(block, ir.node("construct", held, args))
 end
 
+--- Whether a whole number is known to be zero or more. Lua has no numbers which wrap around, so a sum
+--- of such numbers is one, too.
+---@param node lusl.ir.Node
+---@return boolean
+function ops.isNatural(node)
+	if node.type.scalar == "uint" then return true end
+	if node.type.scalar ~= "int" then return false end
+	local op, name = node.op, node.name
+	if op == "const" then return type(node.value) == "number" and node.value >= 0 end
+	if op == "name" then return node.isNatural == true end
+	if op == "swizzle" or op == "convert" then
+		local inner = ir.arg(node, 1)
+		return inner.type.scalar ~= "float" and inner.type.scalar ~= "bool" and ops.isNatural(inner)
+	end
+	if op == "binary" and (name == "band" or name == "max") then
+		return ops.isNatural(ir.arg(node, 1)) or ops.isNatural(ir.arg(node, 2))
+	end
+	if op == "binary" and name == "mod" then return ops.isNatural(ir.arg(node, 2)) end
+	if op == "construct" or op == "binary" and (name == "add" or name == "mul" or name == "div" or name == "rem" or name == "shr") then
+		for _, arg in ipairs(node.args) do
+			if not ops.isNatural(arg) then return false end
+		end
+		return true
+	end
+	return false
+end
+
+--- Which power of two a constant is.
+---@param node lusl.ir.Node
+---@return integer?
+local function shiftOf(node)
+	local value = node.op == "const" and node.value
+	if type(value) ~= "number" or value < 1 then return nil end
+	local mantissa, exponent = math.frexp(value)
+	return mantissa == 0.5 and exponent - 1 or nil
+end
+
+--- `a % b` of whole numbers, with the sign of `b` as in Lua. The instruction for that takes a
+--- negative `a` for a large number in the driver of NVIDIA, so it is only used where there is none.
+---@param block lusl.ir.Block
+---@param left lusl.ir.Node
+---@param right lusl.ir.Node
+---@param size integer
+---@return lusl.ir.Node
+local function remainder(block, left, right, size)
+	local shift = shiftOf(right)
+	if shift or ops.isNatural(left) and ops.isNatural(right) then
+		if shift then right = ir.const(2 ^ shift - 1, right.type) end
+		local parts = { ops.splat(block, left, size), ops.splat(block, right, size) }
+		return ops.add(block, ir.node("binary", types.sized(left.type.scalar, size), parts, shift and "band" or "rem"))
+	end
+
+	---@param name "add"|"sub"|"mul"|"div"|"bxor"
+	---@param first lusl.ir.Node
+	---@param second lusl.ir.Node
+	---@return lusl.ir.Node
+	local function int(name, first, second)
+		return ops.add(block, ir.node("binary", types.int, { first, second }, name))
+	end
+	local zero = ir.const(0, types.int)
+	---@type lusl.ir.Node[]
+	local results = {}
+	for index = 1, size do
+		local letter = ("xyzw"):sub(index, index)
+		local a = left.type.size > 1 and ops.swizzle(block, left, letter) or left
+		local b = right.type.size > 1 and ops.swizzle(block, right, letter) or right
+		local rest = int("sub", a, int("mul", int("div", a, b), b))
+		-- This has the sign of `a`.
+		local isOther = ops.isNatural(b) and ops.compare(block, "lt", rest, zero)
+			or ops.logic(block, "and", ops.compare(block, "lt", int("bxor", rest, b), zero),
+				ops.negate(block, ops.compare(block, "eq", rest, zero)))
+		results[index] = ops.select(block, ops.lift(isOther), int("add", rest, b), rest)
+	end
+	return size == 1 and results[1] or ops.add(block, ir.node("construct", types.sized("int", size), results))
+end
+
+--- `math.floor(a / 8)` of a whole number, without the way over fractions.
+---@param block lusl.ir.Block
+---@param node lusl.Operand
+---@return lusl.ir.Node?
+function ops.quotient(block, node)
+	if not ir.isNode(node) or node.op ~= "binary" or node.name ~= "div" or node.type.scalar ~= "float" then return nil end
+	local above, below = ir.arg(node, 1), ir.arg(node, 2)
+	if above.op ~= "convert" or below.op ~= "const" or below.type.kind ~= "scalar" then return nil end
+	local whole, by = ir.arg(above, 1), below.value
+	if (whole.type.scalar ~= "int" and whole.type.scalar ~= "uint") or type(by) ~= "number" or by < 1 or not isWhole(by) then return nil end
+	local shift = shiftOf(below)
+	local scalar = types.sized(whole.type.scalar, 1)
+	local made
+	if shift and whole.type.kind == "scalar" then
+		made = ir.node("binary", whole.type, { whole, ir.const(shift, scalar) }, "shr")
+	elseif ops.isNatural(whole) then
+		made = ir.node("binary", whole.type, { whole, ops.splat(block, ir.const(by, scalar), whole.type.size) }, "div")
+	else
+		return nil
+	end
+	return ops.convert(block, ops.add(block, made), "float")
+end
+
+--- A power with a constant exponent as the products someone would write.
+---@param block lusl.ir.Block
+---@param base lusl.ir.Node a float or a vector of them
+---@param power number
+---@return lusl.ir.Node?
+local function powerOf(block, base, power)
+	---@param left lusl.ir.Node
+	---@param right lusl.ir.Node
+	---@return lusl.ir.Node
+	local function times(left, right) return ops.add(block, ir.node("binary", base.type, { left, right }, "mul")) end
+	---@param name string
+	---@return lusl.ir.Node
+	local function root(name) return ops.add(block, ir.node("builtin", base.type, { base }, name)) end
+
+	if power == 1 then return base end
+	if power == 0.5 then return root("sqrt") end
+	if power == 1.5 then return times(base, root("sqrt")) end
+	if power == -0.5 then return root("inverseSqrt") end
+	if power == -1.5 then
+		local inverse = root("inverseSqrt")
+		return times(times(inverse, inverse), inverse)
+	end
+	if power == -1 or power == -2 then
+		local below = power == -1 and base or times(base, base)
+		return ops.add(block, ir.node("binary", base.type, { ir.const(1, types.float), below }, "div"))
+	end
+	if power ~= 2 and power ~= 3 and power ~= 4 and power ~= 5 and power ~= 6 and power ~= 8 then return nil end
+	local square = times(base, base)
+	if power == 2 then return square end
+	if power == 3 then return times(square, base) end
+	local fourth = times(square, square)
+	if power == 4 then return fourth end
+	return times(fourth, power == 5 and base or power == 6 and square or fourth)
+end
+
 ---@param name "add"|"sub"|"mul"|"div"|"mod"|"pow"
 ---@param left number
 ---@param right number
@@ -290,11 +439,24 @@ function ops.arithmetic(block, name, left, right)
 		if ir.isNode(right) and right.type.scalar ~= "bool" then right = ops.convert(block, right, "float") end
 		if type(left) == "number" then left = ir.const(left, types.float) end
 	end
-	-- pow() is undefined below zero, a square is not.
-	if name == "pow" and right == 2 then name, right = "mul", left end
+	-- pow() is undefined below zero and slower, products are neither.
+	if name == "pow" and type(right) == "number" then
+		local base = ops.lift(left)
+		local made = base.type.scalar == "float" and base.type.kind ~= "matrix" and powerOf(block, base, right)
+		if made then return made end
+	end
 
 	local leftNode, rightNode = balance(block, name, left, right)
 	local leftType, rightType = leftNode.type, rightNode.type
+	if leftType.kind == "matrix" and leftType == rightType and (name == "add" or name == "sub") then
+		---@type lusl.ir.Node[]
+		local columns = {}
+		for index = 1, leftType.size do
+			local parts = { ops.column(block, leftNode, index), ops.column(block, rightNode, index) }
+			columns[index] = ops.add(block, ir.node("binary", types.sized("float", leftType.size), parts, name))
+		end
+		return ops.add(block, ir.node("construct", leftType, columns))
+	end
 	if leftType.kind == "matrix" or rightType.kind == "matrix" then
 		local product = name == "mul" and matrixProduct(leftType, rightType)
 		if not product then mismatch(name, leftType, rightType) end
@@ -302,6 +464,7 @@ function ops.arithmetic(block, name, left, right)
 	end
 	local size = math.max(leftType.size, rightType.size)
 	if name == "pow" or name == "mod" then
+		if name == "mod" and leftNode.type.scalar ~= "float" then return remainder(block, leftNode, rightNode, size) end
 		leftNode, rightNode = ops.splat(block, leftNode, size), ops.splat(block, rightNode, size)
 	end
 	local op = name == "pow" and "builtin" or "binary"

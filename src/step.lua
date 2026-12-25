@@ -367,7 +367,14 @@ function step.counted(frame, held, state, inside, block)
 	statement.from = ops.expect(block, from, wanted, "the start of a loop")
 	statement.to = ops.expect(block, to, wanted, "the end of a loop")
 	statement.step = by
+	-- `for index = 0, count - 1` as everyone else writes it.
+	local last = statement.to
+	if by > 0 and wanted.scalar == "int" and last.op == "binary" and last.name == "sub" then
+		local less = ir.arg(last, 2)
+		if less.op == "const" and less.value == 1 then statement.to, statement.isBelow = ir.arg(last, 1), true end
+	end
 	statement.index = ir.node("name", wanted)
+	statement.index.isNatural = by > 0 and ops.isNatural(statement.from) or by < 0 and ops.isNatural(statement.to)
 	statement.index.label = bytecode.localName(frame.prototype, a + 3, held.fall) or "index"
 	inside[a + 3] = statement.index
 	return statement
