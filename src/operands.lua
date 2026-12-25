@@ -32,7 +32,8 @@ function operands.visit(instruction, argumentBase, read, write)
 		if listed:find("d", 1, true) then read(instruction.d) end
 		if listed:find("A", 1, true) then write(a) end
 	elseif op:find("^CALL") then
-		-- The M forms end in the result of the call before, which is one value in a shader.
+		-- The M forms end in what the call before returned. Nothing is between the two, so only the
+		-- first of those values has to be here.
 		local isTail = op:find("T$") ~= nil
 		local count = (isTail and instruction.d or instruction.c) + (op:find("M") and 1 or -1)
 		read(a)
@@ -45,6 +46,8 @@ function operands.visit(instruction, argumentBase, read, write)
 		read(a)
 	elseif op == "RET" then
 		for index = 0, instruction.d - 2 do read(a + index) end
+	elseif op == "RETM" then
+		for index = 0, instruction.d do read(a + index) end
 	elseif op == "KNIL" then
 		for index = a, instruction.d do write(index) end
 	elseif op == "CAT" then

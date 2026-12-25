@@ -113,6 +113,12 @@ function Assembler:type(held, rule)
 		local format = isStorage and formats.of(held.format).spirv or 0
 		return self:declare(25, {}, { self:type(types.float), 1, 0, held.isArrayed and 1 or 0, 0, isStorage and 2 or 1, format })
 	end
+	if held.isResults then
+		---@type integer[]
+		local members = {}
+		for index, field in ipairs(held.fields or {}) do members[index] = self:type(field.type) end
+		return self:declare(30, {}, members)
+	end
 	if held.fields then return self:struct(held, rule or "std430") end
 
 	local element = self:type(held.element or types.float, rule)

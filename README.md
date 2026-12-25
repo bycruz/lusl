@@ -54,6 +54,7 @@ local wgsl = shader:emit("fragment", "wgsl") -- or "glsl450", "glsl430", "spirv"
 - Lists in Lua start at 1. Arrays in buffers start at 0, as C arrays do in LuaJIT.
 - `/` always divides with a fraction, and an int becomes a float where it meets one. Nothing else converts by itself.
 - What is known while compiling is gone from the shader: `if QUALITY > 1 then` leaves one branch.
+- A helper function can return several values: `local distance, colour = scene(at)`.
 - Helper functions inside of `main` see `io`. Other locals of `main` have to be passed as parameters.
 - `*` of two matrices has the wrong type in the checker. Use `S.mul(a, b)`.
 

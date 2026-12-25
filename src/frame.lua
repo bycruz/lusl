@@ -13,6 +13,7 @@ local values = require("lusl.values")
 --- The registers on one path.
 ---@class lusl.State
 ---@field region integer
+---@field pending integer? how many values the last call returned
 ---@field [integer] unknown
 
 ---@class lusl.LoopVariable

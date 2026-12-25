@@ -39,7 +39,7 @@ function Wgsl:typeName(held)
 	if held.element then
 		return string.format("array<%s%s>", self:typeName(held.element), held.count and ", " .. held.count or "")
 	end
-	return held.name
+	return self.resultNames[held] or held.name
 end
 
 --- Elements of an array in a uniform buffer are 16 bytes apart, which WGSL only does for structs.
@@ -253,7 +253,7 @@ function wgsl.write(module)
 	local hasInput, hasOutput = #module.inputs > 0, #module.outputs > 0
 	---@type lusl.Wgsl
 	local dialect = setmetatable({
-		structNames = { std140 = {}, std430 = {} }, finish = hasOutput and "return output;" or "return;",
+		resultNames = {}, structNames = { std140 = {}, std430 = {} }, finish = hasOutput and "return output;" or "return;",
 	}, Wgsl)
 	local writer = text.new(dialect, module)
 	-- Sampling under a condition is allowed in GLSL and SPIR-V, and an error in WGSL without this.

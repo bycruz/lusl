@@ -8,6 +8,7 @@ local ops = require("lusl.ops")
 
 --- What the two languages write differently.
 ---@class lusl.Dialect
+---@field resultNames table<lusl.ir.Type, string>
 ---@field typeName fun(self: lusl.Dialect, held: lusl.ir.Type): string
 ---@field constant fun(self: lusl.Dialect, held: lusl.ir.Type, value: number|boolean): string
 ---@field root fun(self: lusl.Dialect, writer: lusl.Writer, root: lusl.ir.Root): string
@@ -137,6 +138,9 @@ function Writer:term(node)
 		local letters = {}
 		for index, component in ipairs(node.components) do letters[index] = ("xyzw"):sub(component, component) end
 		return self:operand(ir.arg(node, 1), ATOM, false) .. "." .. table.concat(letters), ATOM
+	elseif op == "result" then
+		local index = node.components[1] or 1
+		return self:operand(ir.arg(node, 1), ATOM, false) .. ".r" .. index, ATOM
 	elseif op == "column" then
 		return self:operand(ir.arg(node, 1), ATOM, false) .. "[" .. (node.components[1] or 1) - 1 .. "]", ATOM
 	end
@@ -205,7 +209,7 @@ end
 ---@return boolean
 function Writer:isTrivial(node)
 	if self.named[node] or node.op == "name" or ops.isConstant(node) then return true end
-	if node.op == "swizzle" or node.op == "column" then return self:isTrivial(ir.arg(node, 1)) end
+	if node.op == "swizzle" or node.op == "column" or node.op == "result" then return self:isTrivial(ir.arg(node, 1)) end
 	local place = node.op == "load" and node.place
 	return place and not isChanging(node) and ir.isFixed(place) or false
 end
@@ -303,7 +307,7 @@ function Writer:statement(item)
 		self:flush()
 		self:line("discard;")
 		-- WGSL goes on after a discard, and wants a result from every path.
-		if self.func.returnType then
+		if self.func.returnType and dialect.builtin == "wgsl" then
 			self:line("return " .. dialect:typeName(self.func.returnType) .. "();")
 		end
 	else
@@ -332,6 +336,16 @@ function Writer:helper(func)
 		parameters[index] = self.dialect:parameter(name, parameter.type)
 	end
 	self.func = func
+	local result = func.returnType
+	if result and result.isResults and not self.dialect.resultNames[result] then
+		local name = self.names:take(result.name)
+		self.dialect.resultNames[result] = name
+		self:line("")
+		self:line("struct " .. name .. " {")
+		local ending = self.dialect.builtin == "wgsl" and "," or ";"
+		for _, field in ipairs(result.fields or {}) do self:line("\t" .. self.dialect:parameter(field.name, field.type) .. ending) end
+		self:line("}" .. (self.dialect.builtin == "wgsl" and "" or ";"))
+	end
 	self:line("")
 	self:line(self.dialect:signature(self:nameOf(func), parameters, func.returnType) .. " {")
 	self:block(func.body)

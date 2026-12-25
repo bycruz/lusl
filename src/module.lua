@@ -118,7 +118,7 @@ end
 ---@param prototype lusl.Prototype
 ---@param args unknown[]
 ---@param block lusl.ir.Block
----@return unknown
+---@return unknown[] results
 function Builder:invoke(callee, prototype, args, block)
 	---@type unknown[], lusl.ir.Node[]
 	local signature, nodes = {}, {}
@@ -147,7 +147,18 @@ function Builder:invoke(callee, prototype, args, block)
 	local node = ir.node("invoke", held.func.returnType or ops.typeOf(true), nodes)
 	node.callee = held.func
 	ops.add(block, node)
-	return held.func.returnType and node or values.NIL
+	local result = held.func.returnType
+	if not result then return {} end
+	if not result.isResults then return { node } end
+	node.label = "results"
+	---@type lusl.ir.Node[]
+	local results = {}
+	for index, field in ipairs(result.fields or {}) do
+		local part = ir.node("result", field.type, { node })
+		part.components = { index }
+		results[index] = ops.add(block, part)
+	end
+	return results
 end
 
 local module = {}

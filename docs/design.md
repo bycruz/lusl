@@ -54,6 +54,8 @@ machine code compared: what drivers optimise themselves is not worth doing here.
 - **Whole numbers.** `a % 8` is `a & 7`, and `math.floor(a / 8)` is `a >> 3`. Where neither side can be negative, `%` is one
   instruction. Elsewhere it is made of a division, because the instruction for it is wrong for negative numbers in the driver
   of NVIDIA (`-3 % 5` was 3).
+- **Several results.** `return distance, colour` is a struct. Drivers take it apart: a raymarcher with it has the machine code
+  of one where the function was copied to each of its calls by hand.
 - **Powers.** `x ^ 5` is three products, `x ^ 0.5` a square root.
 
 ## Types
@@ -106,7 +108,7 @@ layout = device:createBindGroupLayout(shader:layout())
 - Atomics, workgroup variables and barriers; `mat2`, matrix inverse, boolean vectors; cube, 3D, depth and integer
   textures; more formats of storage textures; specialisation constants; interpolation other than smooth and flat.
 - Whole numbers are only divided as such by a constant, and where they may be negative only by a power of two.
-- Helpers return one value, not a table, and take no part of a buffer.
+- Helpers return numbers, booleans and vectors, not a table, and take no part of a buffer.
 - A long chain where one side samples or reads a buffer can write a block twice.
 - OpenGL output is only compiled by glslc, never drawn. `instanceIndex` does not count the first instance there.
 - WGSL and OpenGL have other conventions for clip space than Vulkan. lusl leaves that to hood.

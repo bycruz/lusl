@@ -56,6 +56,11 @@ says("a variable that may be nil", "local a\nif io.uv.x > 0 then a = 1 end\nio.c
 says("a mistake in a helper", "io.color = twice(io.picture)",
 	"broken.lua:2: lusl: fragment shader of `broken`: texture2D is not a number, a boolean or a vector")
 
+says("another number of results", "local function two(a) if a > 1 then return a, a end return a end\nio.color = S.vec4(two(io.uv.x))",
+	"broken.lua:9: lusl: fragment shader of `broken`: this returns 2 values, and 1 elsewhere")
+says("a result of another type", "local function two(a) if a > 1 then return a, a end return a, io.uv end\nio.color = S.vec4(two(io.uv.x), 0, 1)",
+	"broken.lua:9: lusl: fragment shader of `broken`: this returns float, and vec2 elsewhere")
+
 test.it("recursion", function()
 	local problem = problemOf("local down\nfunction down(n) if n > 0 then return down(n - 1) end return 0 end\nio.color = S.vec4(down(3))")
 	test.includes(problem, "`down` calls itself, which shaders cannot do")

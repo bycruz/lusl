@@ -76,6 +76,24 @@ test.it("conditions that are known at compile time leave no trace", function()
 	test.falsy(source:find("if (", 1, true))
 end)
 
+test.it("a helper with several results can end the invocation", function()
+	---@param uv lusl.vec2
+	---@return number, lusl.vec3
+	local function scene(uv)
+		if uv.x < 0.1 then S.discard() end
+		if uv.x < 0.5 then return 1, S.vec3(0) end
+		return uv.y, S.vec3(uv, 1)
+	end
+	local source = glslOf(function(io)
+		local distance, colour = scene(io.uv)
+		local again = scene(io.uv * 2)
+		io.color = S.vec4(colour * again, distance)
+	end)
+	test.includes(source, "Results scene(vec2 uv")
+	-- As Lua has it: what nobody takes is dropped.
+	test.equal(select(2, source:gsub("%.r2", "")), 1)
+end)
+
 test.it("arithmetic is what someone would write by hand", function()
 	local source = glslOf(function(io)
 		local row, rest = S.floor(io.count / 8), io.count % 8

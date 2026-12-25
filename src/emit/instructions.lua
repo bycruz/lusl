@@ -259,7 +259,7 @@ function Writer:compute(node)
 		return self:result(opcode, held, self:value(ir.arg(node, 1)))
 	elseif op == "convert" then
 		return self:convert(ir.arg(node, 1), node.type, held)
-	elseif op == "column" then
+	elseif op == "column" or op == "result" then
 		return self:result(81, held, self:value(ir.arg(node, 1)), (node.components[1] or 1) - 1)
 	elseif op == "swizzle" then
 		local from = self:value(ir.arg(node, 1))

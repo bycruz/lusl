@@ -34,6 +34,7 @@
 ---| "convert" a scalar or vector to another component type
 ---| "swizzle" `components` of a vector
 ---| "column" `components[1]` of a matrix
+---| "result" `components[1]` of what a function returned
 ---| "select" args 2 and 3 by arg 1
 ---| "builtin" the function `name`
 ---| "texture" the texture operation `name`

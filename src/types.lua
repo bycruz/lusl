@@ -20,6 +20,7 @@ local constant = require("lusl.constant")
 ---@field fields lusl.ir.Field[]?
 ---@field isArrayed boolean? a texture with layers
 ---@field isFixed boolean? a struct whose offsets are those of its declaration
+---@field isResults boolean? the results of a function which returns more than one
 ---@field format string? the texel format of a storage texture
 local Type = {}
 Type.__index = Type
@@ -130,6 +131,27 @@ end
 ---@return lusl.ir.Type
 function types.struct(name, fields)
 	return new("struct", name, { fields = fields })
+end
+
+---@type table<string, lusl.ir.Type>
+local results = {}
+
+--- What a function returns, as one type. No buffer ever holds it, so it has no layout.
+---@param list lusl.ir.Type[]
+---@return lusl.ir.Type
+function types.results(list)
+	if #list == 1 and list[1] then return list[1] end
+	---@type string[], lusl.ir.Field[]
+	local parts, fields = {}, {}
+	for index, held in ipairs(list) do parts[index], fields[index] = held.name, { name = "r" .. index, type = held } end
+	local key = table.concat(parts, ", ")
+	local made = results[key]
+	if not made then
+		made = new("struct", "Results", { fields = fields })
+		made.isResults = true
+		results[key] = made
+	end
+	return made
 end
 
 ---@type table<string, lusl.ir.Type>

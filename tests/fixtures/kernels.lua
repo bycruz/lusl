@@ -275,4 +275,57 @@ add("powers with a constant exponent", function(a, b, c)
 	return sum + base ^ 0.5 + base ^ -0.5 * 2 + base ^ -1 + base ^ -2 + base ^ -1.5 + math.pow(base, 3) + a ^ 3 + b * c
 end)
 
+---@param left number
+---@param right number
+---@return number, number
+local function sorted(left, right)
+	if left < right then return left, right end
+	return right, left
+end
+
+---@param value number
+---@return number, boolean, number
+local function about(value)
+	if value > 2 then return 1, true, value end
+	return value * 0.5, value < 0, 3
+end
+
+---@param a number
+---@param b number
+---@param c number
+---@return number, number, number
+local function three(a, b, c) return a, sorted(b, c) end
+
+---@param a number
+---@param b number
+---@return number, number
+local function swapped(a, b) return sorted(b, a) end
+
+add("several results", function(a, b, c)
+	local low, high = sorted(a, b)
+	local half, isBig, rest = about(c)
+	local sum = low + high * 10 + half * 100 + rest
+	if isBig then sum = sum + 1000 end
+	return sum
+end)
+
+add("several results, passed on", function(a, b, c)
+	local x, y, z = three(a, b, c)
+	local low, high = swapped(three(c, a, b))
+	local first = sorted(a, c)
+	local only = (sorted(b, c))
+	local held = { 1, three(b, c, a) }
+	return x + y * 10 + z * 100 + low + high * 0.5 + first * 7 + only + (held[1] or 0) + (held[3] or 0) * 3 + (held[4] or 0) * 5
+end)
+
+add("several results in a loop", function(a, b, c)
+	local low, high, steps = a, b, 0
+	for index = 1, 6 do
+		low, high = sorted(high - 1, low + index)
+		if high > 12 then break end
+		steps = steps + 1
+	end
+	return low + high * 10 + steps * 100 + c
+end)
+
 return kernels

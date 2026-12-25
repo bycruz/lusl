@@ -26,7 +26,7 @@ local REFUSED = {
 	ITERC = "`pairs` and `ipairs` do not work in a shader, use `for index = 1, #list do`",
 	ITERN = "`pairs` and `ipairs` do not work in a shader, use `for index = 1, #list do`",
 	ISNEXT = "`pairs` and `ipairs` do not work in a shader, use `for index = 1, #list do`",
-	VARG = "a shader has no `...`", RETM = "a function of a shader returns one value",
+	VARG = "a shader has no `...`",
 	KCDATA = "a shader cannot use a cdata literal",
 }
 
@@ -104,7 +104,7 @@ end
 ---@param state lusl.State
 ---@param block lusl.ir.Block
 ---@param count integer
----@return unknown result
+---@return unknown[] results
 ---@return boolean isEnd whether nothing comes after it
 local function call(frame, instruction, state, block, count)
 	local callee = state[instruction.a]
@@ -125,7 +125,7 @@ local function call(frame, instruction, state, block, count)
 			end
 			parts[index] = arg
 		end
-		return ops.construct(block, callee, parts), false
+		return { ops.construct(block, callee, parts) }, false
 	end
 	if values.isClosure(callee) then return frame.module:invoke(callee, callee.prototype, args, block), false end
 	if type(callee) ~= "function" then fault.raise("this calls %s", values.describe(callee)) end
@@ -133,42 +133,88 @@ local function call(frame, instruction, state, block, count)
 		if frame.module.stage ~= "fragment" then fault.raise("discard only works in a fragment shader") end
 		block[#block + 1] = ir.statement("discard")
 		frame.func.hasEffect = true
-		return nil, true
+		return {}, true
 	end
 	local handler = builtins.handler(callee)
 	if handler then
 		local site = { block = block, stage = frame.module.stage }
-		return handler(site, args), false
+		return { handler(site, args) }, false
 	end
 	if debug.getinfo(callee, "S").what == "C" then fault.raise("this function does not exist in shaders") end
 	return frame.module:invoke(callee, bytecode.read(callee), args, block), false
 end
 
+--- How many values the last call left behind, for an instruction which takes all of them.
+---@param state lusl.State
+---@return integer
+local function pending(state)
+	return state.pending or error("lusl: there is no call before this")
+end
+
+---@param state lusl.State
+---@param first integer
+---@param count integer
+---@return unknown[]
+local function valuesOf(state, first, count)
+	---@type unknown[]
+	local list = {}
+	for index = 1, count do
+		local held = state[first + index - 1]
+		if held == nil then held = values.NIL end
+		if values.isUnknown(held) and held ~= values.NIL then fault.raise("%s", held.reason) end
+		list[index] = held
+	end
+	return list
+end
+
 ---@param frame lusl.Frame
----@param held unknown
+---@param list unknown[]
 ---@param block lusl.ir.Block
 ---@return nil
-local function returns(frame, held, block)
+local function returns(frame, list, block)
 	local statement = ir.statement("return")
 	local func = frame.func
-	if held == nil or held == values.NIL then func.hasBareReturn = true end
-	if held ~= nil and held ~= values.NIL then
-		if frame.module.main == func then
-			fault.raise("a shader has nothing to return, assign to the outputs: `io.color = ...`")
-		end
-		if not ops.isOperand(held) then
-			fault.raise("a function of a shader returns a number, a boolean or a vector, not %s", values.describe(held))
-		end
-		local wanted = func.returnType and ops.join(held, ir.node("name", func.returnType)) or ops.typeOf(held)
-		if func.returnType and not ops.join(held, ir.node("name", func.returnType)) then
-			fault.raise("this returns %s, and %s before", ops.typeOf(held).name, func.returnType.name)
-		end
-		if wanted ~= func.returnType then
-			frame.isStale = func.returnType ~= nil
-			func.returnType = wanted
-		end
-		statement.value = ops.expect(block, held, wanted, "the result")
+	block[#block + 1] = statement
+	if #list == 0 or (#list == 1 and list[1] == values.NIL) then
+		func.hasBareReturn = true
+		return
 	end
+	block[#block] = nil
+	if frame.module.main == func then
+		fault.raise("a shader has nothing to return, assign to the outputs: `io.color = ...`")
+	end
+
+	local before = func.returnType
+	---@type lusl.ir.Type[]
+	local known = {}
+	if before and before.isResults then
+		for index, field in ipairs(before.fields or {}) do known[index] = field.type end
+	else
+		known[1] = before
+	end
+	if before and #known ~= #list then fault.raise("this returns %d value%s, and %d elsewhere", #list, #list == 1 and "" or "s", #known) end
+
+	---@type lusl.ir.Type[]
+	local wanted = {}
+	for index, held in ipairs(list) do
+		if not ops.isOperand(held) then
+			fault.raise("a function of a shader returns numbers, booleans and vectors, not %s", values.describe(held))
+		end
+		local earlier = known[index]
+		wanted[index] = earlier and ops.join(held, ir.node("name", earlier)) or not earlier and ops.typeOf(held)
+			or fault.raise("this returns %s, and %s elsewhere", ops.typeOf(held).name, earlier.name)
+	end
+	local result = types.results(wanted)
+	if result ~= before then
+		frame.isStale = before ~= nil
+		func.returnType = result
+	end
+	---@type lusl.ir.Node[]
+	local nodes = {}
+	for index, held in ipairs(list) do
+		nodes[index] = ops.expect(block, held --[[@as lusl.Operand]], wanted[index] or result, "the result")
+	end
+	statement.value = #nodes == 1 and nodes[1] or ops.add(block, ir.node("construct", result, nodes))
 	block[#block + 1] = statement
 end
 
@@ -245,26 +291,27 @@ local function execute(frame, at, state, block, start)
 		if changed then state[b] = changed end
 	elseif op == "TSETM" then
 		-- The index is the low half of a double.
-		member.set(frame, block, state, state[a - 1], number(prototype, d) - 4503599627370496, state[a], true)
+		for index, held in ipairs(valuesOf(state, a, pending(state))) do
+			member.set(frame, block, state, state[a - 1], number(prototype, d) - 4503599627370497 + index, held, true)
+		end
 	elseif op == "CALL" or op == "CALLM" then
-		local result, isEnd = call(frame, instruction, state, block, op == "CALL" and c - 1 or c + 1)
+		local results, isEnd = call(frame, instruction, state, block, op == "CALL" and c - 1 or c + pending(state))
 		if isEnd then return true end
-		state[a] = result
-		for register = a + 1, a + b - 2 do state[register] = values.NIL end
+		state.pending = #results
+		for index = 1, math.max(b == 0 and #results or b - 1, 1) do
+			local held = results[index]
+			state[a + index - 1] = held == nil and values.NIL or held
+		end
 	elseif op == "CALLT" or op == "CALLMT" then
-		local result, isEnd = call(frame, instruction, state, block, op == "CALLT" and d - 1 or d + 1)
-		if not isEnd then returns(frame, result, block) end
+		local results, isEnd = call(frame, instruction, state, block, op == "CALLT" and d - 1 or d + pending(state))
+		if not isEnd then returns(frame, results, block) end
 		return true
 	elseif op == "RET0" then
-		returns(frame, nil, block)
+		returns(frame, {}, block)
 		return true
-	elseif op == "RET1" then
-		local held = state[a]
-		if values.isUnknown(held) and held ~= values.NIL then fault.raise("%s", held.reason) end
-		returns(frame, held, block)
+	elseif op == "RET1" or op == "RET" or op == "RETM" then
+		returns(frame, valuesOf(state, a, op == "RETM" and d + pending(state) or d - 1), block)
 		return true
-	elseif op == "RET" then
-		fault.raise("a function of a shader returns one value")
 	elseif REFUSED[op] then
 		fault.raise("%s", REFUSED[op])
 	elseif op ~= "JMP" and op ~= "UCLO" and op ~= "LOOP" and op ~= "FORI" and op ~= "FORL" then

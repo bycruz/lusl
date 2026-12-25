@@ -27,7 +27,7 @@ local OPENGL = { vertexIndex = "gl_VertexID", instanceIndex = "gl_InstanceID" }
 ---@return string
 function Glsl:typeName(held)
 	if held.element and held.kind == "array" then return string.format("%s[%s]", self:typeName(held.element), held.count or "") end
-	return self.structNames[held] or held.name
+	return self.resultNames[held] or self.structNames[held] or held.name
 end
 
 ---@param held lusl.ir.Type
@@ -237,7 +237,7 @@ local glsl = {}
 ---@return string
 function glsl.vulkan(module)
 	---@type lusl.Glsl
-	local dialect = setmetatable({ isVulkan = true, structNames = {}, isSamplerless = false, shift = {} }, Glsl)
+	local dialect = setmetatable({ isVulkan = true, resultNames = {}, structNames = {}, isSamplerless = false, shift = {} }, Glsl)
 	return write(dialect, module)
 end
 
@@ -246,7 +246,7 @@ end
 ---@return string
 function glsl.opengl(module, shift)
 	---@type lusl.Glsl
-	local dialect = setmetatable({ isVulkan = false, structNames = {}, isSamplerless = false, shift = shift }, Glsl)
+	local dialect = setmetatable({ isVulkan = false, resultNames = {}, structNames = {}, isSamplerless = false, shift = shift }, Glsl)
 	return write(dialect, module)
 end
 
